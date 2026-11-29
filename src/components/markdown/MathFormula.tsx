@@ -34,8 +34,16 @@ const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
     }
     try {
       const [prefix, suffix] = KATEX_WRAPPER[isInline ? 'inline' : 'display']
+      // output 默认是 htmlAndMathml，会给每个公式再生成一棵 MathML 树；
+      // 安卓 WebView 内存吃紧时公式多到几百个会打爆绘制资源直接白屏。
+      // 视觉一直用 HTML 那份，MathML 只为读屏，这里只留 HTML，再由外层 aria-label 补语义。
       const html = katex
-        .renderToString(input, { throwOnError: true, strict: false, displayMode: !isInline })
+        .renderToString(input, {
+          throwOnError: true,
+          strict: false,
+          displayMode: !isInline,
+          output: 'html',
+        })
         .slice(prefix.length, -suffix.length)
       const result = { html, renderMode: 'katex' } as const
       previousResultRef.current = result
@@ -52,7 +60,7 @@ export const MathBlock = memo(function MathBlock({ value }: { value: string }) {
     return <p className="ds-markdown-paragraph">{html}</p>
   }
   return (
-    <span className="katex-display ds-markdown-math">
+    <span className="katex-display ds-markdown-math" role="math" aria-label={value}>
       <span className="katex" dangerouslySetInnerHTML={{ __html: html }}></span>
     </span>
   )
@@ -63,5 +71,12 @@ export const InlineMath = memo(function InlineMath({ value }: { value: string })
   if (renderMode === 'fallback') {
     return html
   }
-  return <span className="katex" dangerouslySetInnerHTML={{ __html: html }}></span>
+  return (
+    <span
+      className="katex"
+      role="math"
+      aria-label={value}
+      dangerouslySetInnerHTML={{ __html: html }}
+    ></span>
+  )
 })

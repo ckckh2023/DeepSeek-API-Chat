@@ -45,3 +45,47 @@
     height: 14px;
   }
 }
+/* 仅在代码横向溢出时渲染；浮在代码块底部内侧，模仿系统原生滚动条 */
+.scrollbar {
+  position: absolute;
+  right: 16px;
+  bottom: 2px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  height: 12px;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: transparent;
+}
+
+.thumb {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--scroll-color);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+
+  /* 5px 仍偏细，用伪元素把上下命中区撑到 ~13px，视觉保持干净 */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  &:active {
+    background: var(--scroll-color-hover);
+    cursor: grabbing;
+  }
+}

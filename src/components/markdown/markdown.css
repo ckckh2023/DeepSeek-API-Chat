@@ -316,6 +316,7 @@
   --dsl-code-block-banner-font: var(--dsw-font-xs-13);
   --dsl-code-block-content-font: var(--dsw-font-markdown-code-block);
 
+  position: relative;
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-markdown-code-block);
   border-radius: var(--dsl-code-block-border-radius);
@@ -338,8 +339,18 @@
   font: var(--dsl-code-block-content-font);
   padding: 16px;
   margin: 0 !important;
-  white-space: pre-wrap;
-  word-break: break-all;
+  /* 保留原始换行，长行不做自动折行，由内部横向滚动处理 */
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  /* 滑到两端时不把横向手势传给页面/抽屉 */
+  overscroll-behavior-x: contain;
+  /* 原生滚动条位置和外观各平台不一致，统一交给 CodeBlock 里的可拖动滑块 */
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .markdown-table-wrapper {

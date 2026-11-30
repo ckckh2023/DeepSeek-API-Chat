@@ -2,8 +2,12 @@
   /* 对话内容与对话列表的字号缩放系数：1 为标准；只由「对话与列表字体大小」改写 */
   --chat-font-scale: 1;
   --dsw-font-family:
-    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
-    'Open Sans', 'Helvetica Neue', sans-serif;
+    system-ui, -apple-system, BlinkMacSystemFont, 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'MiSans',
+    'OPPO Sans', 'OPPO Sans 3.0', 'vivo Sans', 'HONOR Sans', 'SamsungOne', 'Samsung Sans',
+    'OnePlus Sans', 'Flyme Sans', 'PingFang SC', 'Hiragino Sans GB', 'Heiti SC', 'Segoe UI',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'DengXian', 'Noto Sans CJK SC', 'Noto Sans SC',
+    'Noto Sans CJK', 'Source Han Sans SC', 'Source Han Sans CN', 'Droid Sans Fallback', Roboto,
+    Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', Arial, sans-serif;
   font-variant-ligatures: no-contextual;
 }
 

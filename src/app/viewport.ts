@@ -70,8 +70,9 @@ export const stopMessageEdits = () => {
  * 这里设置的是同一个值，不会重复扣减；键盘收起后变量回到整屏高度，
  * 底部导航栏（小白条）区域也能完整覆盖。
  *
- * 编辑已有消息时不跟随键盘：页面锁在键盘弹起前的整屏高度，底部输入框留在原位被键盘盖住，
- * 只把键盘占掉的高度写进 --app-keyboard-cover，交给编辑框滚动避让。
+ * 编辑已有消息、或键盘服务于搜索框/重命名框/设置项等非底部主输入框时，不跟随键盘：
+ * 页面锁在键盘弹起前的整屏高度，底部主输入框留在原位被键盘盖住，
+ * 只把键盘占掉的高度写进 --app-keyboard-cover，交给编辑框与浮层滚动避让。
  */
 export const useMobileViewport = (enabled: boolean) => {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -118,10 +119,20 @@ export const useMobileViewport = (enabled: boolean) => {
         restingWidth = width
         restingHeight = height
       }
-      if (editing) {
-        // 编辑已有消息时页面锁在整屏高度，底部留白保持键盘收起前的样子
+      // 编辑已有消息、或键盘为搜索框/重命名框/设置项这类非底部主输入框弹出时，
+      // 页面锁在整屏高度，底部主输入框原地被键盘盖住，不会被连带抬升；
+      // 键盘占掉的高度写进 --app-keyboard-cover，交给编辑框与浮层滚动避让。
+      // 编辑状态不等视口变矮就立即锁，避免键盘动画前期页面跟着缩一下再弹回；
+      // 其它输入框等视口明显变矮（排除地址栏伸缩）再锁。
+      const onMainInput =
+        document.activeElement instanceof Element &&
+        document.activeElement.closest('[data-chat-input]') !== null
+      const lockedByOtherInput =
+        isTextEntry() && !onMainInput && restingHeight - height > KEYBOARD_MIN_INSET
+      if (editing || lockedByOtherInput) {
         markKeyboardOpen(false)
         frame.style.setProperty('--app-viewport-height', `${restingHeight}px`)
+        frame.style.setProperty('--app-viewport-top', '0px')
         frame.style.setProperty('--app-keyboard-cover', `${Math.max(0, restingHeight - height)}px`)
         return
       }

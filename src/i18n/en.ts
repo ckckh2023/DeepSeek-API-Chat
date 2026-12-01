@@ -230,7 +230,7 @@ export const en = {
   updateChannelGithub: 'GitHub Release',
   updateChannelGitee: 'Gitee Release',
   updateChannelBaidu: 'Baidu Pan',
-  updateChannel123: '123 Pan',
+
   updateChannelQuark: 'Quark Pan',
   advancedModeLabel: 'Advanced mode',
   advancedModeExited: 'Advanced mode disabled',

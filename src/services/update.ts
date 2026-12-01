@@ -6,7 +6,7 @@ export const REPOSITORY = 'ckckh2023/DeepSeek-API-Chat'
 export const RELEASES_URL = `https://github.com/${REPOSITORY}/releases/latest`
 export const GITEE_RELEASES_URL = `https://gitee.com/${REPOSITORY}/releases/latest`
 export const BAIDU_PAN_URL = 'https://pan.baidu.com/s/1v_7pM502Ek31azc4Zv1uYw?pwd=3141'
-export const PAN123_URL = 'https://1851751239.share.123pan.cn/123pan/XH7Bvd-n9rg'
+
 export const QUARK_PAN_URL = 'https://pan.quark.cn/s/afb0f7ff3e64'
 const LATEST_RELEASE_API = `https://api.github.com/repos/${REPOSITORY}/releases/latest`
 const GITEE_LATEST_RELEASE_API = `https://gitee.com/api/v5/repos/${REPOSITORY}/releases/latest`

@@ -227,7 +227,7 @@
 .mirror {
   visibility: hidden;
   pointer-events: none;
-  max-height: 336px;
+  max-height: calc(var(--line-height) * 10 + var(--input-padding-top));
 }
 
 @media not all and (min-width: 768px) {
@@ -238,6 +238,10 @@
 
   .textareaWrapper {
     min-height: 0;
+  }
+
+  .mirror {
+    max-height: calc(var(--line-height) * 5 + var(--input-padding-top));
   }
 
   .attachments,

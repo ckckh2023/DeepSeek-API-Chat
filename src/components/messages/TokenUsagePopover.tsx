@@ -18,11 +18,14 @@ export const TokenUsagePopover = ({
   model,
   createdAt,
   sessionId,
+  onOpenChange,
 }: {
   usage: MessageUsage
   model: ChatModel | null
   createdAt: number
   sessionId: string
+  /** 面板打开/关闭时回报，供消息在面板亮起期间保持触发按钮可见 */
+  onOpenChange?: (open: boolean) => void
 }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -70,6 +73,10 @@ export const TokenUsagePopover = ({
   }
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+  // 面板亮起期间让消息层保持触发按钮可见，关闭动画结束后再回落隐藏
+  useEffect(() => {
+    onOpenChange?.(open)
+  }, [open, onOpenChange])
   useDismiss(open, [anchorRef, floatingRef], close)
 
   return (

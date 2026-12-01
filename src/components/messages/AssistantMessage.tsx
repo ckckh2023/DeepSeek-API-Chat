@@ -1,6 +1,6 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import {
   IconBranchOutline16,
@@ -59,6 +59,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   openedAt: number
 }) {
   const t = useTranslate()
+  // 数据面板打开期间保持本条的数据库按钮可见
+  const [usageOpen, setUsageOpen] = useState(false)
   const view = useReplyView(message, streaming)
   const panelEntry = useSearchPanel((state) => state.entry)
   const isMobile = useIsMobile()
@@ -205,7 +207,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             />
           </div>
           {canContinue || message.usage ? (
-            <div className={clsx(styles.bottomRight, isLast && styles.alwaysShow)}>
+            <div className={clsx(styles.bottomRight, (isLast || usageOpen) && styles.alwaysShow)}>
               {canContinue ? (
                 <Button
                   variant="outlined"
@@ -226,6 +228,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                   model={message.model}
                   createdAt={message.createdAt}
                   sessionId={sessionId}
+                  onOpenChange={setUsageOpen}
                 />
               ) : null}
             </div>

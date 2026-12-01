@@ -344,6 +344,7 @@ export const zh = {
   tokenUsageUncached: '未缓存 Token',
   tokenUsageCached: '已缓存 Token',
   tokenUsageHitRate: '缓存命中率',
+  tokenUsageEstimatedCost: '预估开销',
   tokenUsageContext: '上下文长度',
   tokenUsageContextUsage: '{used} / {limit}',
   tokenUsageImportedHint: '官方导入记录仅提供上下文用量',

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
-import type { MessageUsage } from '../../services/api/types.js'
+import type { ChatModel, MessageUsage } from '../../services/api/types.js'
 import { hasTokenBreakdown, summarizeUsage } from '../../services/chat/usage.js'
+import { estimateUsageCost } from '../../services/chat/cost.js'
 import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconDatabaseOutline16 } from '../base/icons.js'
@@ -14,9 +15,13 @@ const CLOSE_DURATION = 190
 
 export const TokenUsagePopover = ({
   usage,
+  model,
+  createdAt,
   sessionId,
 }: {
   usage: MessageUsage
+  model: ChatModel | null
+  createdAt: number
   sessionId: string
 }) => {
   const t = useTranslate()
@@ -32,6 +37,10 @@ export const TokenUsagePopover = ({
   if (position) {
     positionRef.current = position
   }
+
+  const summary = summarizeUsage(usage)
+  // 费用按本条回复的模型与发起时间所在的峰谷时段估算，纯派生，不落库。
+  const cost = estimateUsageCost(model, new Date(createdAt), summary)
 
   const close = () => {
     if (closing) {
@@ -89,8 +98,9 @@ export const TokenUsagePopover = ({
               aria-label={t('tokenUsageTitle')}
             >
               <TokenUsagePanel
-                usage={summarizeUsage(usage)}
+                usage={summary}
                 detailed={hasTokenBreakdown(usage)}
+                cost={cost}
                 onSummarize={summarize}
               />
             </div>,

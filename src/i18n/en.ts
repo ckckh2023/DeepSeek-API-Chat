@@ -360,6 +360,7 @@ export const en = {
   tokenUsageUncached: 'Uncached tokens',
   tokenUsageCached: 'Cached tokens',
   tokenUsageHitRate: 'Cache hit rate',
+  tokenUsageEstimatedCost: 'Estimated cost',
   tokenUsageContext: 'Context length',
   tokenUsageContextUsage: '{used} / {limit}',
   tokenUsageImportedHint: 'Official imports only include context usage',

@@ -221,7 +221,12 @@ export const AssistantMessage = memo(function AssistantMessage({
                 </Button>
               ) : null}
               {message.usage ? (
-                <TokenUsagePopover usage={message.usage} sessionId={sessionId} />
+                <TokenUsagePopover
+                  usage={message.usage}
+                  model={message.model}
+                  createdAt={message.createdAt}
+                  sessionId={sessionId}
+                />
               ) : null}
             </div>
           ) : null}

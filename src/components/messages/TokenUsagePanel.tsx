@@ -10,10 +10,13 @@ const formatPercent = (value: number) => (value > 0 && value < 0.1 ? '<0.1%' : `
 export const TokenUsagePanel = ({
   usage,
   detailed = true,
+  cost,
   onSummarize,
 }: {
   usage: TokenUsageSummary
   detailed?: boolean
+  /** 按官方价格估算的本条开销（元）；为空时不显示 */
+  cost?: number | null
   /** 传入后在面板右上角显示「总结压缩」按钮 */
   onSummarize?: () => void
 }) => {
@@ -49,6 +52,12 @@ export const TokenUsagePanel = ({
               <dt>{t('tokenUsageHitRate')}</dt>
               <dd>{formatPercent(usage.hitRate * 100)}</dd>
             </div>
+            {cost != null ? (
+              <div className={styles.row}>
+                <dt>{t('tokenUsageEstimatedCost')}</dt>
+                <dd>¥{cost.toFixed(8)}</dd>
+              </div>
+            ) : null}
           </dl>
         </>
       ) : (

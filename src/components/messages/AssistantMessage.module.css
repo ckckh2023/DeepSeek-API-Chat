@@ -2,7 +2,9 @@
   position: relative;
 
   &:hover .actions,
-  &:focus-within .actions {
+  &:focus-within .actions,
+  &:hover .bottomRight,
+  &:focus-within .bottomRight {
     opacity: 1;
   }
 
@@ -100,15 +102,17 @@
   transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
 }
 
-.alwaysShow {
-  opacity: 1;
-}
-
 .bottomRight {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-left: auto;
+  opacity: 0;
+  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.alwaysShow {
+  opacity: 1;
 }
 
 .continueButton {

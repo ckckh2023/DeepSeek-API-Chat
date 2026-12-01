@@ -205,7 +205,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             />
           </div>
           {canContinue || message.usage ? (
-            <div className={styles.bottomRight}>
+            <div className={clsx(styles.bottomRight, isLast && styles.alwaysShow)}>
               {canContinue ? (
                 <Button
                   variant="outlined"

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  IconAddOutline16,
+
   IconCopyOutline16,
   IconDataOutline16,
   IconDownloadOutline16,
@@ -930,15 +930,15 @@ const MemoryProfileDialog = ({
       <div className={styles.memoryIntro}>{t('pluginMemoryProfileIntro')}</div>
       <div className={clsx(styles.pluginSectionTitle, styles.pluginSectionTitleRow)}>
         <span>{t('pluginMemoryNotesTitle')}</span>
-        <div className={styles.memoryNoteAdd}>
-          <span>{t('pluginMemoryNoteAdd')}</span>
-          <IconButton
-            size="xs"
-            icon={<IconAddOutline16 />}
-            tooltip={t('pluginMemoryNoteAdd')}
-            onClick={() => setNoteOpen(true)}
-          />
-        </div>
+        <Button
+          variant="outlined"
+          size="s"
+          className={styles.memoryNoteAdd}
+          onClick={() => setNoteOpen(true)}
+        >
+          <IconEditOutline16 />
+          {t('pluginMemoryNoteAdd')}
+        </Button>
       </div>
       {notes.length > 0 ? (
         <ul className={styles.memoryNotes}>

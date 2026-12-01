@@ -88,8 +88,7 @@ export const useMobileViewport = (enabled: boolean) => {
     }
 
     let animationFrame = 0
-    let editing = useMessageEditing.getState().ids.size > 0
-    // 键盘弹起只会让视口变矮，保留没弹键盘时的最大高度，编辑时用它锁住页面
+    // 键盘弹起只会让视口变矮，保留没弹键盘时的最大高度，非主输入框聚焦时用它锁住页面
     let restingHeight = Math.round(viewport.height)
     let restingWidth = Math.round(window.innerWidth)
 
@@ -119,17 +118,13 @@ export const useMobileViewport = (enabled: boolean) => {
         restingWidth = width
         restingHeight = height
       }
-      // 编辑已有消息、或键盘为搜索框/重命名框/设置项这类非底部主输入框弹出时，
-      // 页面锁在整屏高度，底部主输入框原地被键盘盖住，不会被连带抬升；
-      // 键盘占掉的高度写进 --app-keyboard-cover，交给编辑框与浮层滚动避让。
-      // 编辑状态不等视口变矮就立即锁，避免键盘动画前期页面跟着缩一下再弹回；
-      // 其它输入框等视口明显变矮（排除地址栏伸缩）再锁。
+      // 键盘只为底部主输入框弹出时页面才跟随缩小；编辑消息、搜索框、重命名框、设置项
+      // 等非主输入框一获得焦点就立即锁在整屏高度，键盘动画全程页面都不缩，
+      // 主输入框原地被键盘盖住；键盘占掉的高度写进 --app-keyboard-cover，交给浮层滚动避让。
       const onMainInput =
         document.activeElement instanceof Element &&
         document.activeElement.closest('[data-chat-input]') !== null
-      const lockedByOtherInput =
-        isTextEntry() && !onMainInput && restingHeight - height > KEYBOARD_MIN_INSET
-      if (editing || lockedByOtherInput) {
+      if (isTextEntry() && !onMainInput) {
         markKeyboardOpen(false)
         frame.style.setProperty('--app-viewport-height', `${restingHeight}px`)
         frame.style.setProperty('--app-viewport-top', '0px')
@@ -149,24 +144,13 @@ export const useMobileViewport = (enabled: boolean) => {
       animationFrame = requestAnimationFrame(update)
     }
 
-    const onEditingChange = () => {
-      const next = useMessageEditing.getState().ids.size > 0
-      if (next === editing) {
-        return
-      }
-      editing = next
-      // 立即锁定，避免键盘动画中途才开始停住
-      cancelAnimationFrame(animationFrame)
-      update()
-    }
-    const unsubscribe = useMessageEditing.subscribe(onEditingChange)
 
     update()
     viewport.addEventListener('resize', schedule)
     viewport.addEventListener('scroll', schedule)
     window.addEventListener('resize', schedule)
     return () => {
-      unsubscribe()
+
       cancelAnimationFrame(animationFrame)
       viewport.removeEventListener('resize', schedule)
       viewport.removeEventListener('scroll', schedule)

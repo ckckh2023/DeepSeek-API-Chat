@@ -74,6 +74,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
   const thinking = useSettings((state) => state.thinking)
+  const enterBehavior = useSettings((state) => state.enterBehavior)
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   // 只有安卓 App 用三入口面板；iOS 的 input 自带系统三菜单，网页版保持直接选文件
@@ -368,7 +369,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+              return
+            }
+            // 发送模式：Enter 发送、Shift+Enter 换行；换行模式：Enter 换行、Ctrl/Cmd+Enter 发送
+            const shouldSend =
+              enterBehavior === 'send' ? !event.shiftKey : event.ctrlKey || event.metaKey
+            if (shouldSend) {
               event.preventDefault()
               send()
             }

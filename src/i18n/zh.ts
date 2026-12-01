@@ -135,6 +135,9 @@ export const zh = {
   settingsChatFontSizeStandard: '标准',
   settingsChatFontSizeLarge: '大',
   settingsChatFontSizeXLarge: '特大',
+  settingsEnterBehavior: 'Enter 键行为',
+  settingsEnterBehaviorSend: '发送',
+  settingsEnterBehaviorNewline: '换行',
 
   settingDialogAsideGeneralOptionLabel: '通用设置',
   settingDialogAsideDataOptionLabel: '数据管理',

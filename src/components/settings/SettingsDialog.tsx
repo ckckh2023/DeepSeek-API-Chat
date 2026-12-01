@@ -31,6 +31,7 @@ import { useHiddenHistory, type HiddenHistoryMode } from '../../services/hiddenH
 import { useBackupQueue } from '../../services/backupQueue.js'
 import {
   setChatFontSize,
+  setEnterBehavior,
   setLocale,
   setPluginConfig,
   setPluginEnabled,
@@ -39,6 +40,7 @@ import {
   setTtsVoice,
   useSettings,
   type ChatFontSize,
+  type EnterBehavior,
   type ThemePreference,
   type ThinkingCollapse,
 } from '../../services/settings.js'
@@ -154,6 +156,7 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
             <>
               <ThemeSetting />
               <ChatFontSizeSetting />
+              <EnterBehaviorSetting />
               <LocaleSetting />
               <ThinkingCollapseSetting />
               <TtsVoiceSetting />
@@ -437,6 +440,34 @@ const ChatFontSizeSetting = () => {
             label: t(option.label),
           }))}
           onChange={setChatFontSize}
+        />
+      }
+    />
+  )
+}
+
+/** Enter 键行为：发送（Enter 发送、Shift+Enter 换行）/ 换行（Enter 换行、Ctrl/Cmd+Enter 发送） */
+const enterBehaviorOptions: { value: EnterBehavior; label: TranslationKey }[] = [
+  { value: 'send', label: 'settingsEnterBehaviorSend' },
+  { value: 'newline', label: 'settingsEnterBehaviorNewline' },
+]
+
+const EnterBehaviorSetting = () => {
+  const t = useTranslate()
+  const enterBehavior = useSettings((state) => state.enterBehavior)
+  return (
+    <SettingCell
+      label={t('settingsEnterBehavior')}
+      status={null}
+      action={
+        <Select
+          ariaLabel={t('settingsEnterBehavior')}
+          value={enterBehavior}
+          options={enterBehaviorOptions.map((option) => ({
+            value: option.value,
+            label: t(option.label),
+          }))}
+          onChange={setEnterBehavior}
         />
       }
     />

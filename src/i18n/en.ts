@@ -140,6 +140,9 @@ export const en = {
   settingsChatFontSizeStandard: 'Standard',
   settingsChatFontSizeLarge: 'Large',
   settingsChatFontSizeXLarge: 'Extra large',
+  settingsEnterBehavior: 'Enter key behavior',
+  settingsEnterBehaviorSend: 'Send',
+  settingsEnterBehaviorNewline: 'New line',
 
   settingDialogAsideGeneralOptionLabel: 'General',
   settingDialogAsideDataOptionLabel: 'Data',

@@ -14,13 +14,16 @@ export type ThinkingCollapse = 'full' | 'partial' | 'none'
 /** 对话内容与列表的字号档位；未保存过时标准 */
 export type ChatFontSize = 'small' | 'standard' | 'large' | 'xlarge'
 
+/** Enter 键行为：发送（Enter 发送、Shift+Enter 换行）/ 换行（Enter 换行、Ctrl/Cmd+Enter 发送）；未保存过时发送 */
+export type EnterBehavior = 'send' | 'newline'
+
 /** 插件在本机的状态；默认关闭，config 由各插件自行约定形状 */
 export type PluginSettings = Record<
   string,
   { enabled: boolean; config?: Record<string, unknown> }
 >
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、侧边栏收起状态、插件状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、侧边栏收起状态、插件状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
@@ -32,6 +35,7 @@ type Settings = {
   thinkingEffort: ThinkingEffort
   thinkingCollapse: ThinkingCollapse
   chatFontSize: ChatFontSize
+  enterBehavior: EnterBehavior
   search: boolean
   siderCollapsed: boolean
   pluginSettings: PluginSettings
@@ -48,6 +52,7 @@ const KEYS = {
   thinkingEffort: 'deepseek-api-chat:thinking-effort',
   thinkingCollapse: 'deepseek-api-chat:thinking-collapse',
   chatFontSize: 'deepseek-api-chat:chat-font-size',
+  enterBehavior: 'deepseek-api-chat:enter-behavior',
   search: 'deepseek-api-chat:search',
   siderCollapsed: 'deepseek-api-chat:sider-collapsed',
   pluginSettings: 'deepseek-api-chat:plugin-settings',
@@ -148,6 +153,10 @@ const initialChatFontSize = (): ChatFontSize => {
   return saved === 'small' || saved === 'large' || saved === 'xlarge' ? saved : 'standard'
 }
 
+/** 未保存过时 Enter 键发送；非法值回退发送 */
+const initialEnterBehavior = (): EnterBehavior =>
+  read(KEYS.enterBehavior) === 'newline' ? 'newline' : 'send'
+
 /** 旧版本只有开关：明确关闭过就保持关闭，其余（含新用户）默认高。 */
 const initialThinkingEffort = (): ThinkingEffort => {
   const saved = read(KEYS.thinkingEffort)
@@ -170,6 +179,7 @@ export const useSettings = create<Settings>(() => ({
   thinkingEffort: initialEffort,
   thinkingCollapse: initialThinkingCollapse(),
   chatFontSize: initialChatFontSize(),
+  enterBehavior: initialEnterBehavior(),
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   pluginSettings: parsePluginSettings(),
@@ -228,6 +238,11 @@ export const setThinkingCollapse = (thinkingCollapse: ThinkingCollapse) => {
 export const setChatFontSize = (chatFontSize: ChatFontSize) => {
   write(KEYS.chatFontSize, chatFontSize)
   useSettings.setState({ chatFontSize })
+}
+
+export const setEnterBehavior = (enterBehavior: EnterBehavior) => {
+  write(KEYS.enterBehavior, enterBehavior)
+  useSettings.setState({ enterBehavior })
 }
 
 export const setSearch = (search: boolean) => {

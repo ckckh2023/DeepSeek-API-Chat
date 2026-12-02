@@ -140,7 +140,10 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     const spaceBelow = window.innerHeight - rect.bottom - offset - VIEWPORT_PADDING
 
     if (maxHeight === undefined) {
-      const { width, height } = floating.getBoundingClientRect()
+      // 用布局尺寸而非 getBoundingClientRect：后者会带上入场/收场的 transform（如 scale 0.94），
+      // 会让向上展开时依赖高度的 top 算偏，首次打开出现回弹抖动。offsetWidth/offsetHeight 不受 transform 影响。
+      const width = floating.offsetWidth
+      const height = floating.offsetHeight
       const resolved = resolveSide(spaceAbove, spaceBelow, preferredSide, height)
       setSide(resolved)
       applyPosition({

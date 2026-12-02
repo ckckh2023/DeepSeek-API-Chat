@@ -443,6 +443,11 @@
   max-width: calc(100vw - 32px);
 }
 
+.personalizationDialog {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+}
+
 .pluginDialogMain {
   display: flex;
   flex-direction: column;

@@ -32,6 +32,8 @@ import { useBackupQueue } from '../../services/backupQueue.js'
 import {
   setChatFontSize,
   setEnterBehavior,
+  setHideReadAloud,
+  setHideVoiceInput,
   setLocale,
   setPluginConfig,
   setPluginEnabled,
@@ -40,7 +42,6 @@ import {
   setTtsVoice,
   useSettings,
   type ChatFontSize,
-  type EnterBehavior,
   type ThemePreference,
   type ThinkingCollapse,
 } from '../../services/settings.js'
@@ -156,10 +157,10 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
             <>
               <ThemeSetting />
               <ChatFontSizeSetting />
-              <EnterBehaviorSetting />
               <LocaleSetting />
               <ThinkingCollapseSetting />
               <TtsVoiceSetting />
+              <PersonalizationSetting />
               <UpdateCheck />
             </>
           ) : section === 'plugins' ? (
@@ -446,31 +447,98 @@ const ChatFontSizeSetting = () => {
   )
 }
 
-/** Enter 键行为：发送（Enter 发送、Shift+Enter 换行）/ 换行（Enter 换行、Ctrl/Cmd+Enter 发送） */
-const enterBehaviorOptions: { value: EnterBehavior; label: TranslationKey }[] = [
-  { value: 'send', label: 'settingsEnterBehaviorSend' },
-  { value: 'newline', label: 'settingsEnterBehaviorNewline' },
-]
-
-const EnterBehaviorSetting = () => {
+/** 个性化设置：Enter 键换行、隐藏语音朗读/隐藏语音输入，弹窗内统一用开关即时生效。 */
+const PersonalizationSetting = () => {
   const t = useTranslate()
-  const enterBehavior = useSettings((state) => state.enterBehavior)
+  const [open, setOpen] = useState(false)
   return (
-    <SettingCell
-      label={t('settingsEnterBehavior')}
-      status={null}
-      action={
-        <Select
-          ariaLabel={t('settingsEnterBehavior')}
-          value={enterBehavior}
-          options={enterBehaviorOptions.map((option) => ({
-            value: option.value,
-            label: t(option.label),
-          }))}
-          onChange={setEnterBehavior}
-        />
+    <>
+      <SettingCell
+        label={t('settingsPersonalization')}
+        status={null}
+        action={
+          <Button
+            variant="outlined"
+            size="m"
+            className={styles.cellButton}
+            onClick={() => setOpen(true)}
+          >
+            {t('settingsPersonalizationEdit')}
+          </Button>
+        }
+      />
+      <PersonalizationDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** Enter 键换行沿用原来的 send/newline 存储值，旧设置直接兼容；另两个开关只控制按钮显隐。 */
+const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+  const t = useTranslate()
+  const { mounted, visible } = usePresence(open)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const enterNewline = useSettings((state) => state.enterBehavior === 'newline')
+  const hideReadAloud = useSettings((state) => state.hideReadAloud)
+  const hideVoiceInput = useSettings((state) => state.hideVoiceInput)
+  useEffect(() => {
+    if (!mounted) {
+      return
+    }
+    return pushBackHandler(() => onCloseRef.current())
+  }, [mounted])
+
+  if (!mounted) {
+    return null
+  }
+
+  return (
+    <Modal
+      title={t('settingsPersonalization')}
+      closable
+      className={styles.personalizationDialog}
+      state={visible ? 'open' : 'closed'}
+      onClose={onClose}
+      footer={
+        <Button variant="outlined" size="m" onClick={onClose}>
+          {t('close')}
+        </Button>
       }
-    />
+    >
+      <SettingCell
+        label={t('settingsEnterNewline')}
+        status={null}
+        action={
+          <Switch
+            aria-label={t('settingsEnterNewline')}
+            checked={enterNewline}
+            onChange={(checked) => setEnterBehavior(checked ? 'newline' : 'send')}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsHideReadAloud')}
+        status={null}
+        action={
+          <Switch
+            aria-label={t('settingsHideReadAloud')}
+            checked={hideReadAloud}
+            onChange={setHideReadAloud}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsHideVoiceInput')}
+        status={null}
+        action={
+          <Switch
+            aria-label={t('settingsHideVoiceInput')}
+            checked={hideVoiceInput}
+            onChange={setHideVoiceInput}
+          />
+        }
+      />
+    </Modal>
   )
 }
 

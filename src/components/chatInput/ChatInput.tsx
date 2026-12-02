@@ -75,6 +75,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   )
   const thinking = useSettings((state) => state.thinking)
   const enterBehavior = useSettings((state) => state.enterBehavior)
+  const hideVoiceInput = useSettings((state) => state.hideVoiceInput)
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   // 只有安卓 App 用三入口面板；iOS 的 input 自带系统三菜单，网页版保持直接选文件
@@ -456,19 +457,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           </Tooltip>
         </div>
         <div className={styles.right}>
-          <VoiceButton
-            status={voice.status}
-            disabled={!voice.available}
-            seconds={voice.seconds}
-            onClick={() => {
-              if (
-                voice.status !== 'idle' ||
-                (!useChatStore.getState().importingHistory && ensureApiKey())
-              ) {
-                void voice.toggle()
-              }
-            }}
-          />
+          {hideVoiceInput ? null : (
+            <VoiceButton
+              status={voice.status}
+              disabled={!voice.available}
+              seconds={voice.seconds}
+              onClick={() => {
+                if (
+                  voice.status !== 'idle' ||
+                  (!useChatStore.getState().importingHistory && ensureApiKey())
+                ) {
+                  void voice.toggle()
+                }
+              }}
+            />
+          )}
           <IconButton
             size="m"
             tone="primary"

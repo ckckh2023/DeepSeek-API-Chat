@@ -65,6 +65,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const panelEntry = useSearchPanel((state) => state.entry)
   const isMobile = useIsMobile()
   const ttsAutoPlay = useSettings((state) => state.ttsAutoPlay)
+  const hideReadAloud = useSettings((state) => state.hideReadAloud)
   const notice = streaming ? null : describeReply(message)
   // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
   const refused = message.stopReason === 'refusal'
@@ -180,7 +181,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
-            {responseText && !refused ? (
+            {responseText && !refused && !hideReadAloud ? (
               <ReadAloudButton messageId={message.id} text={responseText} />
             ) : null}
             <IconButton

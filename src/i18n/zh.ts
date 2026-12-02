@@ -140,6 +140,7 @@ export const zh = {
   settingsEnterNewline: 'Enter 键换行',
   settingsHideReadAloud: '隐藏语音朗读按钮',
   settingsHideVoiceInput: '隐藏语音输入按钮',
+  settingsShowMessageTimestamp: '显示消息时间戳',
 
   settingDialogAsideGeneralOptionLabel: '通用设置',
   settingDialogAsideDataOptionLabel: '数据管理',

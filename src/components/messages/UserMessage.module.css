@@ -66,6 +66,16 @@
   }
 }
 
+.timestamp {
+  margin-bottom: 4px;
+  margin-right: 4px;
+  font-size: 0.75rem;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  user-select: none;
+}
+
 .alwaysShow {
   opacity: 1;
 }

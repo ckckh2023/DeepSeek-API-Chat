@@ -11,6 +11,7 @@ import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
 import { branchSession, continueReply, regenerateReply } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
+
 import {
   describeReadAloudError,
   stopReadAloud,
@@ -66,6 +67,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const isMobile = useIsMobile()
   const ttsAutoPlay = useSettings((state) => state.ttsAutoPlay)
   const hideReadAloud = useSettings((state) => state.hideReadAloud)
+
   const notice = streaming ? null : describeReply(message)
   // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
   const refused = message.stopReason === 'refusal'
@@ -207,6 +209,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               }}
             />
           </div>
+
           {canContinue || message.usage ? (
             <div className={clsx(styles.bottomRight, (isLast || usageOpen) && styles.alwaysShow)}>
               {canContinue ? (

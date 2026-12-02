@@ -11,6 +11,7 @@ import { IconEditOutline16 } from '../base/icons.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { useSettings } from '../../services/settings.js'
+import { formatMessageTime } from '../../utils/format.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -52,6 +53,7 @@ export const UserMessage = memo(function UserMessage({
   const revealFrame = useRef(0)
   const isMobile = useIsMobile()
   const enterBehavior = useSettings((state) => state.enterBehavior)
+  const showMessageTimestamp = useSettings((state) => state.showMessageTimestamp)
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
 
   // 编辑期间页面不再因键盘缩小，底部输入框留在原位；编辑框自己滚到键盘上方
@@ -197,6 +199,9 @@ export const UserMessage = memo(function UserMessage({
         </div>
       ) : (
         <>
+          {showMessageTimestamp ? (
+            <span className={styles.timestamp}>{formatMessageTime(message.createdAt)}</span>
+          ) : null}
           {message.content ? <div className={styles.bubble}>{message.content}</div> : null}
           <div className={styles.bottom}>
             <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
@@ -214,6 +219,7 @@ export const UserMessage = memo(function UserMessage({
                 }}
               />
             </div>
+
             <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
           </div>
         </>

@@ -37,6 +37,7 @@ import {
   setLocale,
   setPluginConfig,
   setPluginEnabled,
+  setShowMessageTimestamp,
   setThemePreference,
   setThinkingCollapse,
   setTtsVoice,
@@ -481,6 +482,7 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
   const enterNewline = useSettings((state) => state.enterBehavior === 'newline')
   const hideReadAloud = useSettings((state) => state.hideReadAloud)
   const hideVoiceInput = useSettings((state) => state.hideVoiceInput)
+  const showMessageTimestamp = useSettings((state) => state.showMessageTimestamp)
   useEffect(() => {
     if (!mounted) {
       return
@@ -535,6 +537,17 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
             aria-label={t('settingsHideVoiceInput')}
             checked={hideVoiceInput}
             onChange={setHideVoiceInput}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsShowMessageTimestamp')}
+        status={null}
+        action={
+          <Switch
+            aria-label={t('settingsShowMessageTimestamp')}
+            checked={showMessageTimestamp}
+            onChange={setShowMessageTimestamp}
           />
         }
       />

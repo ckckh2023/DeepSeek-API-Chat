@@ -23,7 +23,7 @@ export type PluginSettings = Record<
   { enabled: boolean; config?: Record<string, unknown> }
 >
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、隐藏朗读按钮、隐藏语音输入按钮、侧边栏收起状态、插件状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、隐藏朗读按钮、隐藏语音输入按钮、显示消息时间戳、侧边栏收起状态、插件状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
@@ -38,6 +38,7 @@ type Settings = {
   enterBehavior: EnterBehavior
   hideReadAloud: boolean
   hideVoiceInput: boolean
+  showMessageTimestamp: boolean
   search: boolean
   siderCollapsed: boolean
   pluginSettings: PluginSettings
@@ -57,6 +58,7 @@ const KEYS = {
   enterBehavior: 'deepseek-api-chat:enter-behavior',
   hideReadAloud: 'deepseek-api-chat:hide-read-aloud',
   hideVoiceInput: 'deepseek-api-chat:hide-voice-input',
+  showMessageTimestamp: 'deepseek-api-chat:show-message-timestamp',
   search: 'deepseek-api-chat:search',
   siderCollapsed: 'deepseek-api-chat:sider-collapsed',
   pluginSettings: 'deepseek-api-chat:plugin-settings',
@@ -186,6 +188,7 @@ export const useSettings = create<Settings>(() => ({
   enterBehavior: initialEnterBehavior(),
   hideReadAloud: read(KEYS.hideReadAloud) === 'true',
   hideVoiceInput: read(KEYS.hideVoiceInput) === 'true',
+  showMessageTimestamp: read(KEYS.showMessageTimestamp) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   pluginSettings: parsePluginSettings(),
@@ -259,6 +262,11 @@ export const setHideReadAloud = (hideReadAloud: boolean) => {
 export const setHideVoiceInput = (hideVoiceInput: boolean) => {
   write(KEYS.hideVoiceInput, String(hideVoiceInput))
   useSettings.setState({ hideVoiceInput })
+}
+
+export const setShowMessageTimestamp = (showMessageTimestamp: boolean) => {
+  write(KEYS.showMessageTimestamp, String(showMessageTimestamp))
+  useSettings.setState({ showMessageTimestamp })
 }
 
 export const setSearch = (search: boolean) => {

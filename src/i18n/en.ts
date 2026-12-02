@@ -145,6 +145,7 @@ export const en = {
   settingsEnterNewline: 'Enter inserts a new line',
   settingsHideReadAloud: 'Hide read-aloud button',
   settingsHideVoiceInput: 'Hide voice input button',
+  settingsShowMessageTimestamp: 'Show message timestamps',
 
   settingDialogAsideGeneralOptionLabel: 'General',
   settingDialogAsideDataOptionLabel: 'Data',

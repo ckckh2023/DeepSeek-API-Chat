@@ -7,7 +7,7 @@ import {
   useIsMobile,
   useMessageEditing,
 } from '../../app/viewport.js'
-import { IconEditOutline16 } from '../base/icons.js'
+import { IconCopyOutline16, IconEditOutline16 } from '../base/icons.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { useSettings } from '../../services/settings.js'
@@ -23,6 +23,11 @@ import {
 } from './BranchSwitcher.js'
 import { MessageFile } from './MessageFile.js'
 import { CopyButton } from './CopyButton.js'
+import { ContextMenu } from '../base/ContextMenu.js'
+import type { MenuOption } from '../base/Menu.js'
+import { useLongPressContextMenu } from '../base/useLongPressContextMenu.js'
+import { showToast } from '../base/toastState.js'
+import { copyText } from '../../utils/clipboard.js'
 import styles from './UserMessage.module.css'
 
 export const UserMessage = memo(function UserMessage({
@@ -55,6 +60,36 @@ export const UserMessage = memo(function UserMessage({
   const enterBehavior = useSettings((state) => state.enterBehavior)
   const showMessageTimestamp = useSettings((state) => state.showMessageTimestamp)
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
+
+  // 移动端 / 小屏：长按或右键气泡弹出「复制 / 编辑」菜单
+  const ctxMenu = useLongPressContextMenu<HTMLDivElement>(isMobile)
+
+  const messageMenuOptions: MenuOption[] = [
+    {
+      key: 'copy',
+      label: t('copy'),
+      icon: <IconCopyOutline16 />,
+      onSelect: () => {
+        void (async () => {
+          if (await copyText(message.content)) {
+            showToast({ key: 'copied' })
+          } else {
+            showToast({ key: 'copyFailed' })
+          }
+        })()
+      },
+    },
+    {
+      key: 'edit',
+      label: t('editMessage'),
+      icon: <IconEditOutline16 />,
+      onSelect: () => {
+        setDraft(message.content)
+        beginMessageEdit(message.id)
+        setEditing(true)
+      },
+    },
+  ]
 
   // 编辑期间页面不再因键盘缩小，底部输入框留在原位；编辑框自己滚到键盘上方
   useEffect(() => {
@@ -202,7 +237,16 @@ export const UserMessage = memo(function UserMessage({
           {showMessageTimestamp ? (
             <span className={styles.timestamp}>{formatMessageTime(message.createdAt)}</span>
           ) : null}
-          {message.content ? <div className={styles.bubble}>{message.content}</div> : null}
+          {message.content ? (
+            <div
+              ref={ctxMenu.anchorRef}
+              {...ctxMenu.triggerProps}
+              className={clsx(styles.bubble, ctxMenu.pressed && styles.bubblePressed)}
+              onClick={() => ctxMenu.consumeSuppressedClick()}
+            >
+              {message.content}
+            </div>
+          ) : null}
           <div className={styles.bottom}>
             <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
               {message.content ? <CopyButton text={message.content} /> : null}
@@ -224,6 +268,13 @@ export const UserMessage = memo(function UserMessage({
           </div>
         </>
       )}
+      <ContextMenu
+        open={ctxMenu.open}
+        onClose={ctxMenu.close}
+        anchorRef={ctxMenu.anchorRef}
+        options={messageMenuOptions}
+        alignOffset={ctxMenu.offset}
+      />
     </div>
   )
 })

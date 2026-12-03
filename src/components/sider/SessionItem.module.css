@@ -14,6 +14,11 @@
   user-select: none;
   -webkit-touch-callout: none;
 
+  /* 长按 / 右键按下时高亮，明确当前操作的是哪一条 */
+  &.pressed {
+    background-color: var(--dsw-specific-sidebar-nav-item-hover);
+  }
+
   &.active {
     background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
     color: var(--dsw-alias-brand-primary-invert);

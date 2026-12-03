@@ -38,6 +38,13 @@
   background-color: var(--dsw-specific-bubble);
   white-space: pre-wrap;
   word-break: break-word;
+  /* 长按弹菜单时不要弹系统的长按菜单 */
+  -webkit-touch-callout: none;
+}
+
+/* 长按 / 右键按下时的反馈：整体略微压暗，让用户看清按到了哪条消息 */
+.bubblePressed {
+  filter: brightness(0.9);
 }
 
 @media not all and (min-width: 440px) {

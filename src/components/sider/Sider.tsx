@@ -28,7 +28,6 @@ import { usePresence } from '../base/usePresence.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { openHistorySearch } from '../search/historySearchState.js'
 import { pushBackHandler } from '../../app/backStack.js'
-import { hapticTap } from '../../app/haptics.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { SessionItem } from './SessionItem.js'
 import { UpdateBadge } from './UpdateBadge.js'
@@ -236,7 +235,6 @@ export const Sider = ({
         type="button"
         className={styles.newChat}
         onClick={() => {
-          hapticTap()
           newChat()
           closeMobileSider()
         }}

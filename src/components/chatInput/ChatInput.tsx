@@ -21,6 +21,7 @@ import {
 import { setSearch, setThinking, setThinkingEffort, useSettings } from '../../services/settings.js'
 import { useChatMode } from '../../services/chatMode.js'
 import { isAndroidApp } from '../../app/platform.js'
+import { hapticTap } from '../../app/haptics.js'
 import { stopMessageEdits, useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -195,6 +196,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       suppressClick.current = false
       return
     }
+    hapticTap()
     setThinking(!thinking)
   }
   const handleThinkContextMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -449,7 +451,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               aria-label={t('search')}
               aria-pressed={!proMode && search}
               disabled={proMode}
-              onClick={() => setSearch(!search)}
+              onClick={() => {
+                hapticTap()
+                setSearch(!search)
+              }}
             >
               <IconGlobeLanguageOutline14 />
               <span className={styles.toggleLabel}>{t('search')}</span>

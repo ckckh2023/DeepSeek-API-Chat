@@ -9,6 +9,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { newChat } from '../../services/chat/store.js'
 import { setTtsAutoPlay, useSettings } from '../../services/settings.js'
 import { primeReadAloud, stopReadAloud } from '../../services/speech/readAloud.js'
+import { hapticTap } from '../../app/haptics.js'
 import { IconButton } from '../base/IconButton.js'
 import { openMobileSider } from '../sider/mobileSiderState.js'
 import styles from './MobileHeader.module.css'
@@ -19,6 +20,7 @@ export const MobileHeader = ({ title, extra }: { title?: string; extra?: ReactNo
   const ttsAutoPlay = useSettings((state) => state.ttsAutoPlay)
   // 开启时借这次点击解锁音频上下文，后续回复完成后的自动朗读才能出声
   const toggleTtsAutoPlay = () => {
+    hapticTap()
     const next = !ttsAutoPlay
     setTtsAutoPlay(next)
     if (next) {
@@ -59,7 +61,10 @@ export const MobileHeader = ({ title, extra }: { title?: string; extra?: ReactNo
         tone="primary"
         icon={<IconNewChatOutline20 />}
         aria-label={t('newChat')}
-        onClick={newChat}
+        onClick={() => {
+          hapticTap()
+          newChat()
+        }}
       />
     </div>
   )

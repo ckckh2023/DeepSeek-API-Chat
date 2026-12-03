@@ -32,6 +32,7 @@ import { useBackupQueue } from '../../services/backupQueue.js'
 import {
   setChatFontSize,
   setEnterBehavior,
+  setHapticsDisabled,
   setHideReadAloud,
   setHideVoiceInput,
   setLocale,
@@ -46,6 +47,7 @@ import {
   type ThemePreference,
   type ThinkingCollapse,
 } from '../../services/settings.js'
+
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { plugins, type PluginPreset, type PromptPlugin } from '../../plugins/index.js'
 import { renderProfileSections } from '../../plugins/memory/prompt.js'
@@ -483,6 +485,7 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
   const hideReadAloud = useSettings((state) => state.hideReadAloud)
   const hideVoiceInput = useSettings((state) => state.hideVoiceInput)
   const showMessageTimestamp = useSettings((state) => state.showMessageTimestamp)
+  const hapticsDisabled = useSettings((state) => state.hapticsDisabled)
   useEffect(() => {
     if (!mounted) {
       return
@@ -551,6 +554,19 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
           />
         }
       />
+      {isCapacitor() ? (
+        <SettingCell
+          label={t('settingsHapticsDisabled')}
+          status={null}
+          action={
+            <Switch
+              aria-label={t('settingsHapticsDisabled')}
+              checked={hapticsDisabled}
+              onChange={setHapticsDisabled}
+            />
+          }
+        />
+      ) : null}
     </Modal>
   )
 }

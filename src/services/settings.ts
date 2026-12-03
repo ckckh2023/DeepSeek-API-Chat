@@ -23,7 +23,7 @@ export type PluginSettings = Record<
   { enabled: boolean; config?: Record<string, unknown> }
 >
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、隐藏朗读按钮、隐藏语音输入按钮、显示消息时间戳、侧边栏收起状态、插件状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、隐藏朗读按钮、隐藏语音输入按钮、显示消息时间戳、关闭触感反馈、侧边栏收起状态、插件状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
@@ -39,6 +39,7 @@ type Settings = {
   hideReadAloud: boolean
   hideVoiceInput: boolean
   showMessageTimestamp: boolean
+  hapticsDisabled: boolean
   search: boolean
   siderCollapsed: boolean
   pluginSettings: PluginSettings
@@ -59,6 +60,7 @@ const KEYS = {
   hideReadAloud: 'deepseek-api-chat:hide-read-aloud',
   hideVoiceInput: 'deepseek-api-chat:hide-voice-input',
   showMessageTimestamp: 'deepseek-api-chat:show-message-timestamp',
+  hapticsDisabled: 'deepseek-api-chat:haptics-disabled',
   search: 'deepseek-api-chat:search',
   siderCollapsed: 'deepseek-api-chat:sider-collapsed',
   pluginSettings: 'deepseek-api-chat:plugin-settings',
@@ -189,6 +191,7 @@ export const useSettings = create<Settings>(() => ({
   hideReadAloud: read(KEYS.hideReadAloud) === 'true',
   hideVoiceInput: read(KEYS.hideVoiceInput) === 'true',
   showMessageTimestamp: read(KEYS.showMessageTimestamp) === 'true',
+  hapticsDisabled: read(KEYS.hapticsDisabled) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   pluginSettings: parsePluginSettings(),
@@ -267,6 +270,11 @@ export const setHideVoiceInput = (hideVoiceInput: boolean) => {
 export const setShowMessageTimestamp = (showMessageTimestamp: boolean) => {
   write(KEYS.showMessageTimestamp, String(showMessageTimestamp))
   useSettings.setState({ showMessageTimestamp })
+}
+
+export const setHapticsDisabled = (hapticsDisabled: boolean) => {
+  write(KEYS.hapticsDisabled, String(hapticsDisabled))
+  useSettings.setState({ hapticsDisabled })
 }
 
 export const setSearch = (search: boolean) => {

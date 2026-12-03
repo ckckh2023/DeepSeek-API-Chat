@@ -47,6 +47,11 @@ export type AnchoredOptions = {
    * 旧位置绘制一帧再回弹，所以需要这个同步入口。
    */
   measureKey?: unknown
+  /**
+   * 外部提供的锚点元素。给定时用它测量定位（长按 / 右键这类由外部事件触发的浮层）；
+   * 不给时用内部创建的 ref，挂到自我触发模式的触发元素上。
+   */
+  anchorRef?: RefObject<HTMLElement | null>
 }
 
 const clampLeft = (left: number, width: number) =>
@@ -93,9 +98,12 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     minSpace = 160,
     measureFirstChild = false,
     measureKey,
+    anchorRef: externalAnchorRef,
   }: AnchoredOptions = {}
 ) => {
-  const anchorRef = useRef<T | null>(null) as MutableRefObject<T | null>
+  // 外部给锚点（长按 / 右键菜单）时直接复用；否则用内部 ref，挂到自我触发模式的触发元素上
+  const internalAnchorRef = useRef<T | null>(null) as MutableRefObject<T | null>
+  const anchorRef = (externalAnchorRef ?? internalAnchorRef) as MutableRefObject<T | null>
   const floatingRef = useRef<F | null>(null) as MutableRefObject<F | null>
   const [position, setPosition] = useState<AnchoredPosition | null>(null)
   /** 实际落位的一侧（可能因空间不足翻面），供浮层设置动画原点 */

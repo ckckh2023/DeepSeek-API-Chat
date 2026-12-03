@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { useAnchoredPosition, useDismiss } from './anchored.js'
+import { useAnchoredPosition, useDismiss, type Side } from './anchored.js'
 import { usePresence } from './usePresence.js'
 import styles from './Menu.module.css'
 
@@ -12,6 +12,52 @@ export type MenuOption = {
   danger?: boolean
   onSelect: () => void
 }
+
+/**
+ * 把选项渲染成挂在 body 上的浮层。可见性与位置由外层算好后传入，
+ * 自我触发菜单（Menu）与受控菜单（ContextMenu）共用同一套渲染与动画。
+ */
+export const MenuPanel = ({
+  floatingRef,
+  options,
+  visible,
+  side,
+  style,
+  onSelect,
+}: {
+  floatingRef: Ref<HTMLDivElement>
+  options: MenuOption[]
+  visible: boolean
+  side: Side
+  style: CSSProperties
+  onSelect: (option: MenuOption) => void
+}) =>
+  createPortal(
+    <div
+      ref={floatingRef}
+      className={styles.menu}
+      data-state={visible ? 'open' : 'closed'}
+      data-side={side}
+      style={style}
+      role="menu"
+      // 长按 / 右键菜单渲染在列表项内部，阻止交互冒泡到列表项，避免误触发选中或长按
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {options.map((option) => (
+        <div
+          key={option.key}
+          role="menuitem"
+          className={clsx(styles.option, option.danger && styles.danger)}
+          onClick={() => onSelect(option)}
+        >
+          <span className={styles.icon}>{option.icon}</span>
+          {option.label}
+        </div>
+      ))}
+    </div>,
+    document.body
+  )
 
 /** 点击触发，向下展开；点外部或 Esc 关闭 */
 export const Menu = ({
@@ -41,34 +87,19 @@ export const Menu = ({
       <span ref={anchorRef} className={styles.anchor}>
         {children({ open, toggle: () => setOpen((value) => !value) })}
       </span>
-      {mounted
-        ? createPortal(
-            <div
-              ref={floatingRef}
-              className={styles.menu}
-              data-state={visible ? 'open' : 'closed'}
-              data-side={side}
-              style={lastPosition.current ?? { top: 0, left: 0, visibility: 'hidden' }}
-              role="menu"
-            >
-              {options.map((option) => (
-                <div
-                  key={option.key}
-                  role="menuitem"
-                  className={clsx(styles.option, option.danger && styles.danger)}
-                  onClick={() => {
-                    setOpen(false)
-                    option.onSelect()
-                  }}
-                >
-                  <span className={styles.icon}>{option.icon}</span>
-                  {option.label}
-                </div>
-              ))}
-            </div>,
-            document.body
-          )
-        : null}
+      {mounted ? (
+        <MenuPanel
+          floatingRef={floatingRef}
+          options={options}
+          visible={visible}
+          side={side}
+          style={lastPosition.current ?? { top: 0, left: 0, visibility: 'hidden' }}
+          onSelect={(option) => {
+            setOpen(false)
+            option.onSelect()
+          }}
+        />
+      ) : null}
     </>
   )
 }

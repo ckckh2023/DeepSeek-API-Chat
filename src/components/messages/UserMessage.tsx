@@ -241,7 +241,7 @@ export const UserMessage = memo(function UserMessage({
             <div
               ref={ctxMenu.anchorRef}
               {...ctxMenu.triggerProps}
-              className={clsx(styles.bubble, ctxMenu.pressed && styles.bubblePressed)}
+              className={clsx(styles.bubble, (ctxMenu.pressed || ctxMenu.open) && styles.bubblePressed)}
               onClick={() => ctxMenu.consumeSuppressedClick()}
             >
               {message.content}

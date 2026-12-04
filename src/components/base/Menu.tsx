@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { useAnchoredPosition, useDismiss, type Side } from './anchored.js'
 import { usePresence } from './usePresence.js'
@@ -63,11 +63,17 @@ export const MenuPanel = ({
 export const Menu = ({
   options,
   children,
+  onOpenChange,
 }: {
   options: MenuOption[]
   children: (props: { open: boolean; toggle: () => void }) => ReactNode
+  /** 菜单开合变化通知，供触发元素在菜单打开期间保持高亮 */
+  onOpenChange?: (open: boolean) => void
 }) => {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    onOpenChange?.(open)
+  }, [open, onOpenChange])
   const close = () => setOpen(false)
   // 左侧对齐并再左移 5px，让菜单文字与触发元素图标对齐
   const { anchorRef, floatingRef, position, side } = useAnchoredPosition<

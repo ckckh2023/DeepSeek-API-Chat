@@ -44,6 +44,8 @@ export const SessionItem = memo(function SessionItem({
   const t = useTranslate()
   const isMobile = useIsMobile()
   const [editing, setEditing] = useState(false)
+  // 桌面三点菜单是否打开：打开期间保持该行高亮
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const displayTitle = session.title || t('untitledChat')
 
@@ -152,7 +154,7 @@ export const SessionItem = memo(function SessionItem({
         !multi && active && styles.active,
         multi && styles.multi,
         selected && styles.selected,
-        ctxMenu.pressed && styles.pressed
+        (ctxMenu.pressed || ctxMenu.open || desktopMenuOpen) && styles.pressed
       )}
       role={multi ? 'checkbox' : undefined}
       aria-checked={multi ? selected : undefined}
@@ -183,7 +185,7 @@ export const SessionItem = memo(function SessionItem({
         />
       ) : (
         <div className={styles.action} onClick={(event) => event.stopPropagation()}>
-          <Menu options={options}>
+          <Menu options={options} onOpenChange={setDesktopMenuOpen}>
             {({ open, toggle }) => (
               <IconButton
                 icon={<IconEllipsisOutline16 />}

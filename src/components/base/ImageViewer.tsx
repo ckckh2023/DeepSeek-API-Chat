@@ -33,7 +33,7 @@ type Gesture = {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /**
- * 全屏图片查看器：深色遮罩 + 自适应图片，左上角 X 关闭。
+ * 全屏图片查看器：深色遮罩铺满窗口 + 自适应图片，右上角透明 X 关闭。
  * 支持滚轮 / 双指缩放、放大后拖动平移；点击遮罩、Esc、安卓返回键关闭。
  */
 export const ImageViewer = () => {

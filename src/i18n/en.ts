@@ -146,6 +146,7 @@ export const en = {
   settingsHideReadAloud: 'Hide read-aloud button',
   settingsHideVoiceInput: 'Hide voice input button',
   settingsShowMessageTimestamp: 'Show message timestamps',
+  settingsShowSessionMenuButton: 'Show conversation list menu button',
 
   settingDialogAsideGeneralOptionLabel: 'General',
   settingDialogAsideDataOptionLabel: 'Data',

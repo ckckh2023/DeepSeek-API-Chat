@@ -38,6 +38,7 @@ import {
   setPluginConfig,
   setPluginEnabled,
   setShowMessageTimestamp,
+  setShowSessionMenuButton,
   setThemePreference,
   setThinkingCollapse,
   setTtsVoice,
@@ -483,6 +484,8 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
   const hideReadAloud = useSettings((state) => state.hideReadAloud)
   const hideVoiceInput = useSettings((state) => state.hideVoiceInput)
   const showMessageTimestamp = useSettings((state) => state.showMessageTimestamp)
+  const isMobile = useIsMobile()
+  const showSessionMenuButton = useSettings((state) => state.showSessionMenuButton)
   useEffect(() => {
     if (!mounted) {
       return
@@ -551,6 +554,19 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
           />
         }
       />
+      {isMobile ? (
+        <SettingCell
+          label={t('settingsShowSessionMenuButton')}
+          status={null}
+          action={
+            <Switch
+              aria-label={t('settingsShowSessionMenuButton')}
+              checked={showSessionMenuButton}
+              onChange={setShowSessionMenuButton}
+            />
+          }
+        />
+      ) : null}
     </Modal>
   )
 }

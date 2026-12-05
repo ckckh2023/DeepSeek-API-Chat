@@ -39,6 +39,8 @@ type Settings = {
   hideReadAloud: boolean
   hideVoiceInput: boolean
   showMessageTimestamp: boolean
+  /** 移动端 / 小屏是否显示对话列表三点按钮；默认关＝用长按 / 右键 */
+  showSessionMenuButton: boolean
   search: boolean
   siderCollapsed: boolean
   pluginSettings: PluginSettings
@@ -59,6 +61,7 @@ const KEYS = {
   hideReadAloud: 'deepseek-api-chat:hide-read-aloud',
   hideVoiceInput: 'deepseek-api-chat:hide-voice-input',
   showMessageTimestamp: 'deepseek-api-chat:show-message-timestamp',
+  showSessionMenuButton: 'deepseek-api-chat:show-session-menu-button',
   search: 'deepseek-api-chat:search',
   siderCollapsed: 'deepseek-api-chat:sider-collapsed',
   pluginSettings: 'deepseek-api-chat:plugin-settings',
@@ -189,6 +192,7 @@ export const useSettings = create<Settings>(() => ({
   hideReadAloud: read(KEYS.hideReadAloud) === 'true',
   hideVoiceInput: read(KEYS.hideVoiceInput) === 'true',
   showMessageTimestamp: read(KEYS.showMessageTimestamp) === 'true',
+  showSessionMenuButton: read(KEYS.showSessionMenuButton) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   pluginSettings: parsePluginSettings(),
@@ -267,6 +271,11 @@ export const setHideVoiceInput = (hideVoiceInput: boolean) => {
 export const setShowMessageTimestamp = (showMessageTimestamp: boolean) => {
   write(KEYS.showMessageTimestamp, String(showMessageTimestamp))
   useSettings.setState({ showMessageTimestamp })
+}
+
+export const setShowSessionMenuButton = (showSessionMenuButton: boolean) => {
+  write(KEYS.showSessionMenuButton, String(showSessionMenuButton))
+  useSettings.setState({ showSessionMenuButton })
 }
 
 export const setSearch = (search: boolean) => {

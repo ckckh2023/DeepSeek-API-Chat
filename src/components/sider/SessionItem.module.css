@@ -85,7 +85,8 @@
 }
 
 .action {
-  display: none;
+  /* 三点按钮始终显示，不再依赖 hover 才出现 */
+  display: flex;
   flex-shrink: 0;
   margin-left: 4px;
 }

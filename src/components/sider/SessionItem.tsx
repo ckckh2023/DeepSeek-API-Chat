@@ -13,6 +13,7 @@ import {
 } from '../base/icons.js'
 import { renameSession, selectSession } from '../../services/chat/store.js'
 import { togglePinnedSession } from '../../services/chat/pinned.js'
+import { useSettings } from '../../services/settings.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
 import { ContextMenu } from '../base/ContextMenu.js'
@@ -43,14 +44,18 @@ export const SessionItem = memo(function SessionItem({
 }) {
   const t = useTranslate()
   const isMobile = useIsMobile()
+  // 移动端 / 小屏是否显示三点按钮（默认关，用长按 / 右键）
+  const showSessionMenuButton = useSettings((state) => state.showSessionMenuButton)
   const [editing, setEditing] = useState(false)
-  // 桌面三点菜单是否打开：打开期间保持该行高亮
-  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false)
+  // 三点菜单（桌面，或移动端打开开关后）是否打开：打开期间保持该行高亮
+  const [dotsMenuOpen, setDotsMenuOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const displayTitle = session.title || t('untitledChat')
 
   // 移动端 / 小屏：单击选中，长按或右键弹出操作菜单（多选模式下不接管）
-  const ctxMenu = useLongPressContextMenu<HTMLDivElement>(isMobile && !multi)
+  const ctxMenu = useLongPressContextMenu<HTMLDivElement>(
+    isMobile && !showSessionMenuButton && !multi
+  )
 
   const options: MenuOption[] = [
     {
@@ -154,7 +159,7 @@ export const SessionItem = memo(function SessionItem({
         !multi && active && styles.active,
         multi && styles.multi,
         selected && styles.selected,
-        (ctxMenu.pressed || ctxMenu.open || desktopMenuOpen) && styles.pressed
+        (ctxMenu.pressed || ctxMenu.open || dotsMenuOpen) && styles.pressed
       )}
       role={multi ? 'checkbox' : undefined}
       aria-checked={multi ? selected : undefined}
@@ -175,7 +180,7 @@ export const SessionItem = memo(function SessionItem({
         {multi && (selected ? <IconCircleChecked16 /> : <IconCircleOutline16 />)}
       </span>
       <div className={styles.title}>{displayTitle}</div>
-      {multi ? null : isMobile ? (
+      {multi ? null : isMobile && !showSessionMenuButton ? (
         <ContextMenu
           open={ctxMenu.open}
           onClose={ctxMenu.close}
@@ -185,7 +190,7 @@ export const SessionItem = memo(function SessionItem({
         />
       ) : (
         <div className={styles.action} onClick={(event) => event.stopPropagation()}>
-          <Menu options={options} onOpenChange={setDesktopMenuOpen}>
+          <Menu options={options} onOpenChange={setDotsMenuOpen}>
             {({ open, toggle }) => (
               <IconButton
                 icon={<IconEllipsisOutline16 />}

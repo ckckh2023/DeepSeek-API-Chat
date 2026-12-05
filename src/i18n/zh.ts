@@ -141,6 +141,7 @@ export const zh = {
   settingsHideReadAloud: '隐藏语音朗读按钮',
   settingsHideVoiceInput: '隐藏语音输入按钮',
   settingsShowMessageTimestamp: '显示消息时间戳',
+  settingsShowSessionMenuButton: '显示对话列表三点菜单按钮',
 
   settingDialogAsideGeneralOptionLabel: '通用设置',
   settingDialogAsideDataOptionLabel: '数据管理',

@@ -2,6 +2,7 @@ import { formatDate } from '../../utils/format.js'
 import { enterBackupTask, leaveBackupTask } from '../backupQueue.js'
 import * as db from './db.js'
 import type { ExportArchiveProgress } from './history/exportArchive.js'
+import type { SessionIndexEntry } from './history/format.js'
 import { replaceHistory, useChatStore } from './store.js'
 import type { Session } from './types.js'
 
@@ -83,14 +84,28 @@ export const exportHistoryToSink = (
  * 确认覆盖后调用：先检查 ZIP 格式与版本，校验失败时保留正在生成的回答；
  * 通过后从 ZIP 流式写入暂存，成功才替换原有会话与图片原件。返回导入的会话数。
  */
+/** 只读解析归档中的会话清单，供导入前选择要恢复的对话，不触碰本地数据。 */
+export const readHistoryArchiveSessions = async (
+  file: File
+): Promise<SessionIndexEntry[]> => {
+  const { readArchiveIndex } = await import('./history/importArchive.js')
+  return readArchiveIndex(file)
+}
+
+/**
+ * 确认覆盖后调用：先检查 ZIP 格式与版本，校验失败时保留正在生成的回答；
+ * 通过后从 ZIP 流式写入暂存，成功才替换原有会话与图片原件。返回导入的会话数。
+ * 传入 selectedIds 时只恢复其中的会话（选择性覆盖），否则导入全部。
+ */
 export const importHistory = (
   file: File,
-  onProgress?: (ratio: number) => void
+  onProgress?: (ratio: number) => void,
+  selectedIds?: ReadonlySet<string>
 ): Promise<number> =>
   enqueueBackup(async () => {
     const { checkArchiveFormat, importArchive } = await import('./history/importArchive.js')
     await checkArchiveFormat(file)
-    return replaceHistory((report) => importArchive(file, report), onProgress)
+    return replaceHistory((report) => importArchive(file, report, selectedIds), onProgress)
   })
 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */

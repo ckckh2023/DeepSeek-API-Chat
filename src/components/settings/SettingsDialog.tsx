@@ -18,8 +18,10 @@ import {
   exportHistoryToSink,
   historyArchiveFileName,
   importHistory,
+  readHistoryArchiveSessions,
   type HistoryExportProgress,
 } from '../../services/chat/backup.js'
+import type { SessionIndexEntry } from '../../services/chat/history/format.js'
 import { ExportProgress } from './ExportProgress.js'
 import { isCapacitor, isTauri } from '../../app/platform.js'
 import { saveNativeDocument } from '../../app/nativeDocuments.js'
@@ -77,6 +79,7 @@ import {
 } from './historyImportState.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { ImportDialog } from './ImportDialog.js'
+import { SelectSessionsDialog } from './SelectSessionsDialog.js'
 import { SettingsNavSwitch } from './SettingsNavSwitch.js'
 import { ImportProgress } from './ImportProgress.js'
 import { UpdateCheck } from './UpdateCheck.js'
@@ -208,7 +211,13 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
         archiveStatus={historyImport.status}
         onSelectArchive={historyImport.select}
       />
-      {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
+      {historyImport.file && historyImport.entries ? (
+        <SelectSessionsDialog
+          entries={historyImport.entries}
+          onCancel={historyImport.cancel}
+          onConfirm={historyImport.confirm}
+        />
+      ) : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
     </>
   )
@@ -361,37 +370,6 @@ const ThinkingCollapseSetting = () => {
   )
 }
 
-/** 覆盖导入的二次确认，叠在设置弹窗上 */
-const ImportConfirm = ({
-  historyImport,
-}: {
-  historyImport: ReturnType<typeof useHistoryImport>
-}) => {
-  const t = useTranslate()
-  const cancelRef = useRef(historyImport.cancel)
-  cancelRef.current = historyImport.cancel
-  // 返回键先关确认弹窗，再关下面的导入弹窗
-  useEffect(() => pushBackHandler(() => cancelRef.current()), [])
-  return (
-    <Modal
-      title={t('historyImportConfirmTitle')}
-      className={styles.importConfirm}
-      onClose={historyImport.cancel}
-      footer={
-        <>
-          <Button variant="outlined" size="m" autoFocus onClick={historyImport.cancel}>
-            {t('cancel')}
-          </Button>
-          <Button variant="dangerOutlined" size="m" onClick={() => void historyImport.confirm()}>
-            {t('historyImportConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <div className={styles.importConfirmText}>{t('historyImportConfirmDescription')}</div>
-    </Modal>
-  )
-}
 
 const themeOptions: { value: ThemePreference; label: TranslationKey }[] = [
   { value: 'light', label: 'avatarMenuSettingsDialogThemeSelectLightOption' },
@@ -1220,32 +1198,64 @@ const SettingCell = ({
   )
 }
 
-/** 选文件后先提示覆盖；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
+/** 选文件后先解析归档列出对话；勾选确认后再做选择性覆盖导入，任何错误都提示导入失败。 */
 const useHistoryImport = () => {
   const [file, setFile] = useState<File | null>(null)
+  const [entries, setEntries] = useState<SessionIndexEntry[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [parsing, setParsing] = useState(false)
   const [status, setStatus] = useState<Status>(null)
   const importing = useRef(false)
 
-  const confirm = async () => {
+  // 选中 ZIP 后先解析会话清单：成功才打开选择弹窗，失败直接提示。
+  const select = async (picked: File) => {
+    setStatus(null)
+    setFile(null)
+    setEntries(null)
+    setParsing(true)
+    // 解析 ZIP 中央目录期间没有字节进度，先显示不确定的「正在解析文件」。
+    setHistoryImportProgress({ phase: 'parsing' })
+    try {
+      const list = await readHistoryArchiveSessions(picked)
+      if (list.length === 0) {
+        setStatus({ key: 'historyImportSelectEmpty', error: true })
+        return
+      }
+      setFile(picked)
+      setEntries(list)
+    } catch {
+      setStatus({ key: 'historyImportFailed', error: true })
+    } finally {
+      setParsing(false)
+      setHistoryImportProgress(null)
+    }
+  }
+
+  // 用户在弹窗里确认勾选的对话后，执行选择性覆盖导入。
+  const confirm = async (selectedIds: ReadonlySet<string>) => {
     if (!file || importing.current) {
       return
     }
     importing.current = true
+    const target = file
     setFile(null)
+    setEntries(null)
     setBusy(true)
     setStatus(null)
-    // 解析 ZIP 中央目录期间没有字节进度，先显示不确定的「正在解析文件」。
-    setHistoryImportProgress({ phase: 'parsing' })
+    setHistoryImportProgress({ phase: 'importing', percent: 0 })
     try {
-      const count = await importHistory(file, (ratio) => {
-        // 进度条只显示整数百分比，避免每个解压分块都触发渲染。
-        const percent = Math.round(ratio * 100)
-        const current = useHistoryImportProgress.getState().progress
-        if (current?.phase !== 'importing' || current.percent !== percent) {
-          setHistoryImportProgress({ phase: 'importing', percent })
-        }
-      })
+      const count = await importHistory(
+        target,
+        (ratio) => {
+          // 进度条只显示整数百分比，避免每个解压分块都触发渲染。
+          const percent = Math.round(ratio * 100)
+          const current = useHistoryImportProgress.getState().progress
+          if (current?.phase !== 'importing' || current.percent !== percent) {
+            setHistoryImportProgress({ phase: 'importing', percent })
+          }
+        },
+        selectedIds
+      )
       setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
     } catch {
       setStatus({ key: 'historyImportFailed', error: true })
@@ -1256,7 +1266,15 @@ const useHistoryImport = () => {
     }
   }
 
-  return { file, busy, status, select: setFile, cancel: () => setFile(null), confirm }
+  // 取消选择：非导入过程中关闭弹窗并清空文件。
+  const cancel = () => {
+    if (!importing.current) {
+      setFile(null)
+      setEntries(null)
+    }
+  }
+
+  return { file, entries, busy: busy || parsing, status, select, cancel, confirm }
 }
 
 /** 导入入口：打开导入弹窗；ZIP 仍是覆盖式导入。 */

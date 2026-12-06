@@ -285,6 +285,14 @@ export const en = {
     'The uploaded chat history will replace all your current chats. Import anyway?',
   historyImportDescription:
     'Importing chat history replaces all local chats and attachments. Supports ZIP files exported from DeepSeek.',
+  historyImportSelectTitle: 'Select chats to import',
+  historyImportSelectHint:
+    'Importing replaces all current chats and attachments; only the checked chats will be restored.',
+  historyImportSelectAll: 'Select all',
+  historyImportSelectNone: 'Deselect all',
+  historyImportSelectCount: '{count}/{total} selected',
+  historyImportSelectedAction: 'Import {count} selected',
+  historyImportSelectEmpty: 'No chats found in this archive',
   historyImportProgress: 'Importing {progress}%',
   historyImportParsing: 'Parsing file…',
   historyImportKeepForeground: 'Keep the app in the foreground while parsing and importing',

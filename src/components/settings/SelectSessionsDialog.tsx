@@ -47,11 +47,14 @@ export const SelectSessionsDialog = ({
   mode,
   onCancel,
   onConfirm,
+  onAppend,
 }: {
   sessions: SessionSummary[]
   mode: Mode
   onCancel: () => void
   onConfirm: (selectedIds: ReadonlySet<string>) => void
+  /** 仅导入模式：把选中会话追加进现有对话（不覆盖），传入后显示「追加选中」。 */
+  onAppend?: (selectedIds: ReadonlySet<string>) => void
 }) => {
   const t = useTranslate()
   const copy = COPY[mode]
@@ -96,6 +99,16 @@ export const SelectSessionsDialog = ({
           >
             {t(copy.action, { count: selectedIds.size })}
           </Button>
+          {mode === 'import' && onAppend ? (
+            <Button
+              variant="outlined"
+              size="m"
+              disabled={selectedIds.size === 0}
+              onClick={() => onAppend(selectedIds)}
+            >
+              {t('historyAppendSelectedAction', { count: selectedIds.size })}
+            </Button>
+          ) : null}
           <Button variant="outlined" size="m" onClick={onCancel}>
             {t('close')}
           </Button>

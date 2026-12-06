@@ -80,6 +80,7 @@ import {
 } from './historyImportState.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { ImportDialog } from './ImportDialog.js'
+import { ImportConflictDialog } from './ImportConflictDialog.js'
 import { SelectSessionsDialog } from './SelectSessionsDialog.js'
 import { SettingsNavSwitch } from './SettingsNavSwitch.js'
 import { ImportProgress } from './ImportProgress.js'
@@ -212,12 +213,14 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
         archiveStatus={historyImport.status}
         onSelectArchive={historyImport.select}
       />
+      <ImportConflictDialog />
       {historyImport.file && historyImport.entries ? (
         <SelectSessionsDialog
           sessions={historyImport.entries}
           mode="import"
           onCancel={historyImport.cancel}
           onConfirm={historyImport.confirm}
+          onAppend={historyImport.append}
         />
       ) : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
@@ -1208,6 +1211,20 @@ const archiveEntryToSummary = (entry: SessionIndexEntry): SessionSummary => ({
   updatedAt: Date.parse(entry.updated_at),
 })
 
+/** 追加导入结果文案：有跳过时补充跳过数量。 */
+const appendStatus = (imported: number, skipped: number): Status => {
+  if (skipped > 0) {
+    return {
+      key: imported === 1 ? 'historyAppendedSkippedOne' : 'historyAppendedSkipped',
+      params: { count: imported, skipped },
+    }
+  }
+  return {
+    key: imported === 1 ? 'historyAppendedOne' : 'historyAppended',
+    params: { count: imported },
+  }
+}
+
 /** 选文件后先解析归档列出对话；勾选确认后再做选择性覆盖导入，任何错误都提示导入失败。 */
 const useHistoryImport = () => {
   const [file, setFile] = useState<File | null>(null)
@@ -1254,7 +1271,7 @@ const useHistoryImport = () => {
     setStatus(null)
     setHistoryImportProgress({ phase: 'importing', percent: 0 })
     try {
-      const count = await importHistory(
+      const { imported } = await importHistory(
         target,
         (ratio) => {
           // 进度条只显示整数百分比，避免每个解压分块都触发渲染。
@@ -1264,9 +1281,48 @@ const useHistoryImport = () => {
             setHistoryImportProgress({ phase: 'importing', percent })
           }
         },
-        selectedIds
+        selectedIds,
+        'replace'
       )
-      setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
+      setStatus({
+        key: imported === 1 ? 'historyImportedOne' : 'historyImported',
+        params: { count: imported },
+      })
+    } catch {
+      setStatus({ key: 'historyImportFailed', error: true })
+    } finally {
+      importing.current = false
+      setBusy(false)
+      setHistoryImportProgress(null)
+    }
+  }
+
+  // 追加：把勾选的会话并入现有对话；与本地 id 重复时由 ImportConflictDialog 让用户选覆盖或跳过。
+  const append = async (selectedIds: ReadonlySet<string>) => {
+    if (!file || importing.current) {
+      return
+    }
+    importing.current = true
+    const target = file
+    setFile(null)
+    setEntries(null)
+    setBusy(true)
+    setStatus(null)
+    setHistoryImportProgress({ phase: 'importing', percent: 0 })
+    try {
+      const { imported, skipped } = await importHistory(
+        target,
+        (ratio) => {
+          const percent = Math.round(ratio * 100)
+          const current = useHistoryImportProgress.getState().progress
+          if (current?.phase !== 'importing' || current.percent !== percent) {
+            setHistoryImportProgress({ phase: 'importing', percent })
+          }
+        },
+        selectedIds,
+        'append'
+      )
+      setStatus(appendStatus(imported, skipped))
     } catch {
       setStatus({ key: 'historyImportFailed', error: true })
     } finally {
@@ -1284,7 +1340,7 @@ const useHistoryImport = () => {
     }
   }
 
-  return { file, entries, busy: busy || parsing, status, select, cancel, confirm }
+  return { file, entries, busy: busy || parsing, status, select, cancel, confirm, append }
 }
 
 /** 导入入口：打开导入弹窗；ZIP 仍是覆盖式导入。 */

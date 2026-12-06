@@ -3,7 +3,7 @@ import { enterBackupTask, leaveBackupTask } from '../backupQueue.js'
 import * as db from './db.js'
 import type { ExportArchiveProgress } from './history/exportArchive.js'
 import type { SessionIndexEntry } from './history/format.js'
-import { replaceHistory, useChatStore } from './store.js'
+import { appendHistory, replaceHistory, useChatStore } from './store.js'
 import type { Session } from './types.js'
 
 export { BackupError } from './history/errors.js'
@@ -95,20 +95,30 @@ export const readHistoryArchiveSessions = async (
   return readArchiveIndex(file)
 }
 
+export type HistoryImportResult = { imported: number; skipped: number }
+
 /**
- * 确认覆盖后调用：先检查 ZIP 格式与版本，校验失败时保留正在生成的回答；
- * 通过后从 ZIP 流式写入暂存，成功才替换原有会话与图片原件。返回导入的会话数。
- * 传入 selectedIds 时只恢复其中的会话（选择性覆盖），否则导入全部。
+ * 确认后调用：先检查 ZIP 格式与版本；通过后从 ZIP 流式写入暂存。
+ * mode='replace'（默认）替换全部本地会话；mode='append' 保留现有并追加，重复 id 由界面决定覆盖或跳过。
+ * 传入 selectedIds 时只处理其中的会话。返回写入与跳过的会话数。
  */
 export const importHistory = (
   file: File,
   onProgress?: (ratio: number) => void,
-  selectedIds?: ReadonlySet<string>
-): Promise<number> =>
+  selectedIds?: ReadonlySet<string>,
+  mode: 'replace' | 'append' = 'replace'
+): Promise<HistoryImportResult> =>
   enqueueBackup(async () => {
     const { checkArchiveFormat, importArchive } = await import('./history/importArchive.js')
     await checkArchiveFormat(file)
-    return replaceHistory((report) => importArchive(file, report, selectedIds), onProgress)
+    if (mode === 'append') {
+      return appendHistory((report) => importArchive(file, report, selectedIds), onProgress)
+    }
+    const count = await replaceHistory(
+      (report) => importArchive(file, report, selectedIds),
+      onProgress
+    )
+    return { imported: count, skipped: 0 }
   })
 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */

@@ -20,7 +20,7 @@ const isCitation = (value: unknown): value is TextCitation =>
   isNullableString(value.title)
 
 /** 只检查消费内容所需的字段，签名及服务端附带的信息保持原样。 */
-const readBlock = (value: unknown): OutputBlockStart | null => {
+export const readOutputBlock = (value: unknown): OutputBlockStart | null => {
   if (!isRecord(value)) {
     return null
   }
@@ -189,7 +189,7 @@ export const readMessageEvent = (value: unknown): MessageStreamEvent | null => {
         },
       } as MessageStreamEvent
     case 'content_block_start': {
-      const block = readBlock(value.content_block)
+      const block = readOutputBlock(value.content_block)
       return isIndex(value.index) && block
         ? { type: 'content_block_start', index: value.index as number, content_block: block }
         : null

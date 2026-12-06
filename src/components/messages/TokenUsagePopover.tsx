@@ -23,7 +23,7 @@ export const TokenUsagePopover = ({
   usage: MessageUsage
   model: ChatModel | null
   createdAt: number
-  sessionId: string
+  sessionId?: string
   /** 面板打开/关闭时回报，供消息在面板亮起期间保持触发按钮可见 */
   onOpenChange?: (open: boolean) => void
 }) => {
@@ -108,17 +108,19 @@ export const TokenUsagePopover = ({
                 usage={summary}
                 detailed={hasTokenBreakdown(usage)}
                 cost={cost}
-                onSummarize={summarize}
+                onSummarize={sessionId ? summarize : undefined}
               />
             </div>,
             document.body
           )
         : null}
-      <SummaryDialog
-        open={summaryOpen}
-        sessionId={sessionId}
-        onClose={() => setSummaryOpen(false)}
-      />
+      {sessionId ? (
+        <SummaryDialog
+          open={summaryOpen}
+          sessionId={sessionId}
+          onClose={() => setSummaryOpen(false)}
+        />
+      ) : null}
     </>
   )
 }

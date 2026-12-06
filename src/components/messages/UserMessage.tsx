@@ -7,7 +7,7 @@ import {
   useIsMobile,
   useMessageEditing,
 } from '../../app/viewport.js'
-import { IconCopyOutline16, IconEditOutline16 } from '../base/icons.js'
+import { IconCopyOutline16, IconEditOutline16, IconUploadOutline14 } from '../base/icons.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { useSettings } from '../../services/settings.js'
@@ -16,6 +16,7 @@ import type { UserMessage as UserMessageType } from '../../services/chat/types.j
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
+import { openShareChat } from '../session/ShareChatDialog.js'
 import {
   BranchSwitcher,
   type MessageVersions,
@@ -23,6 +24,7 @@ import {
 } from './BranchSwitcher.js'
 import { MessageFile } from './MessageFile.js'
 import { CopyButton } from './CopyButton.js'
+import { FileCard } from '../files/FileCard.js'
 import { ContextMenu } from '../base/ContextMenu.js'
 import type { MenuOption } from '../base/Menu.js'
 import { useLongPressContextMenu } from '../base/useLongPressContextMenu.js'
@@ -37,6 +39,7 @@ export const UserMessage = memo(function UserMessage({
   isFirst,
   isLast,
   busy,
+  readOnly = false,
   versions,
   onSelectVersion,
 }: {
@@ -47,6 +50,7 @@ export const UserMessage = memo(function UserMessage({
   isFirst: boolean
   isLast: boolean
   busy: boolean
+  readOnly?: boolean
   versions: MessageVersions
   onSelectVersion: SelectMessageVersion
 }) {
@@ -62,7 +66,7 @@ export const UserMessage = memo(function UserMessage({
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
 
   // 移动端 / 小屏：长按或右键气泡弹出「复制 / 编辑」菜单
-  const ctxMenu = useLongPressContextMenu<HTMLDivElement>(isMobile)
+  const ctxMenu = useLongPressContextMenu<HTMLDivElement>(isMobile && !readOnly)
 
   const messageMenuOptions: MenuOption[] = [
     {
@@ -183,13 +187,17 @@ export const UserMessage = memo(function UserMessage({
             message.files.some((file) => !file.isImage) && styles.filesWithDocuments
           )}
         >
-          {message.files.map((file) => (
-            <MessageFile
-              key={file.id}
-              file={file}
-              onRetry={retryUploadId ? () => retryUpload(sessionId, retryUploadId) : null}
-            />
-          ))}
+          {message.files.map((file) =>
+            readOnly ? (
+              <FileCard key={file.id} name={file.name} size={file.size} />
+            ) : (
+              <MessageFile
+                key={file.id}
+                file={file}
+                onRetry={retryUploadId ? () => retryUpload(sessionId, retryUploadId) : null}
+              />
+            )
+          )}
         </div>
       ) : null}
       {editing ? (
@@ -234,14 +242,17 @@ export const UserMessage = memo(function UserMessage({
         </div>
       ) : (
         <>
-          {showMessageTimestamp ? (
+          {showMessageTimestamp && (!readOnly || message.createdAt > 0) ? (
             <span className={styles.timestamp}>{formatMessageTime(message.createdAt)}</span>
           ) : null}
           {message.content ? (
             <div
               ref={ctxMenu.anchorRef}
               {...ctxMenu.triggerProps}
-              className={clsx(styles.bubble, (ctxMenu.pressed || ctxMenu.open) && styles.bubblePressed)}
+              className={clsx(
+                styles.bubble,
+                (ctxMenu.pressed || ctxMenu.open) && styles.bubblePressed
+              )}
               onClick={() => ctxMenu.consumeSuppressedClick()}
             >
               {message.content}
@@ -250,21 +261,34 @@ export const UserMessage = memo(function UserMessage({
           <div className={styles.bottom}>
             <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
               {message.content ? <CopyButton text={message.content} /> : null}
-              <IconButton
-                icon={<IconEditOutline16 />}
-                tooltip={t('editMessage')}
-                tooltipPlacement="bottom"
-                disabled={busy}
-                onClick={() => {
-                  setDraft(message.content)
-                  // 先于自动聚焦锁定视口，等键盘弹起时页面不再上移
-                  beginMessageEdit(message.id)
-                  setEditing(true)
-                }}
-              />
+              {readOnly ? null : (
+                <IconButton
+                  icon={<IconEditOutline16 />}
+                  tooltip={t('editMessage')}
+                  tooltipPlacement="bottom"
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(message.content)
+                    // 先于自动聚焦锁定视口，等键盘弹起时页面不再上移
+                    beginMessageEdit(message.id)
+                    setEditing(true)
+                  }}
+                />
+              )}
             </div>
 
-            <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
+            {readOnly ? null : (
+              <>
+                <IconButton
+                  className={clsx(styles.shareAction, isLast && styles.alwaysShow)}
+                  icon={<IconUploadOutline14 />}
+                  tooltip={t('shareThroughMessage')}
+                  tooltipPlacement="bottom"
+                  onClick={() => openShareChat(sessionId, message.id)}
+                />
+                <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
+              </>
+            )}
           </div>
         </>
       )}

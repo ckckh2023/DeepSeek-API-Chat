@@ -5,6 +5,7 @@ import { useIsMobile } from '../../app/viewport.js'
 import {
   IconBranchOutline16,
   IconRefreshOutline16,
+  IconUploadOutline14,
   IconWarningOutline16,
 } from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
@@ -19,6 +20,7 @@ import {
 } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsDialogState.js'
+import { openShareChat } from '../session/ShareChatDialog.js'
 import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -45,6 +47,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   isLast,
   streaming,
   busy,
+  readOnly = false,
   versions,
   onSelectVersion,
   openedAt,
@@ -54,6 +57,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   isLast: boolean
   streaming: boolean
   busy: boolean
+  readOnly?: boolean
   versions: MessageVersions
   onSelectVersion: SelectMessageVersion
   /** 会话打开时间，早于它的消息按历史处理 */
@@ -77,7 +81,7 @@ export const AssistantMessage = memo(function AssistantMessage({
     .join('\n\n')
   const copyText = responseText || notice?.text
   const waiting = streaming && view.steps.length === 0 && !view.answer && !message.thinking
-  const canContinue = isLast && canContinueReply(message)
+  const canContinue = !readOnly && isLast && canContinueReply(message)
   const summaryEntry = `${message.id}-summary`
   // 移动端自动朗读：只在流式结束的那一刻触发一次，打开历史会话不会读旧消息
   const wasStreaming = useRef(streaming)
@@ -86,7 +90,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   useEffect(() => {
     const finished = wasStreaming.current && !streaming
     wasStreaming.current = streaming
-    if (!finished || !isMobile || !ttsAutoPlay || refused) {
+    if (readOnly || !finished || !isMobile || !ttsAutoPlay || refused) {
       return
     }
     const text = finishedText.current
@@ -94,7 +98,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       return
     }
     toggleReadAloud(message.id, text, (error) => showToast(describeReadAloudError(error)))
-  }, [isMobile, message.id, refused, streaming, ttsAutoPlay])
+  }, [isMobile, message.id, readOnly, refused, streaming, ttsAutoPlay])
   return (
     <div className={styles.message} data-message-id={message.id}>
       {refused ? null : (
@@ -136,7 +140,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           <IconWarningOutline16 />
           <span>
             {notice.text}
-            {notice.action === 'apiKey' ? (
+            {!readOnly && notice.action === 'apiKey' ? (
               <>
                 {' '}
                 <button
@@ -148,7 +152,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 </button>
               </>
             ) : null}
-            {notice.action === 'topUp' ? (
+            {!readOnly && notice.action === 'topUp' ? (
               <>
                 {' '}
                 <a
@@ -180,35 +184,51 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
       {streaming ? null : (
         <div className={styles.bottom}>
-          <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
+          {readOnly ? null : (
+            <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
+          )}
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
-            {responseText && !refused && !hideReadAloud ? (
+            {!readOnly && responseText && !refused && !hideReadAloud ? (
               <ReadAloudButton messageId={message.id} text={responseText} />
             ) : null}
-            <IconButton
-              icon={<IconRefreshOutline16 />}
-              tooltip={t('regenerate')}
-              tooltipPlacement="bottom"
-              disabled={busy || refused}
-              onClick={() => {
-                stopReadAloud()
-                regenerateReply(sessionId, message.id)
-              }}
-            />
-            <IconButton
-              icon={<IconBranchOutline16 />}
-              tooltip={t('branchConversation')}
-              tooltipPlacement="bottom"
-              disabled={busy}
-              onClick={() => {
-                stopReadAloud()
-                if (branchSession(sessionId, message.id)) {
-                  showToast({ key: 'branchCreated' })
-                }
-              }}
-            />
+            {readOnly ? null : (
+              <>
+                <IconButton
+                  icon={<IconRefreshOutline16 />}
+                  tooltip={t('regenerate')}
+                  tooltipPlacement="bottom"
+                  disabled={busy || refused}
+                  onClick={() => {
+                    stopReadAloud()
+                    regenerateReply(sessionId, message.id)
+                  }}
+                />
+                <IconButton
+                  icon={<IconBranchOutline16 />}
+                  tooltip={t('branchConversation')}
+                  tooltipPlacement="bottom"
+                  disabled={busy}
+                  onClick={() => {
+                    stopReadAloud()
+                    if (branchSession(sessionId, message.id)) {
+                      showToast({ key: 'branchCreated' })
+                    }
+                  }}
+                />
+              </>
+            )}
           </div>
+
+          {readOnly ? null : (
+            <IconButton
+              className={clsx(styles.shareAction, isLast && styles.alwaysShow)}
+              icon={<IconUploadOutline14 />}
+              tooltip={t('shareThroughMessage')}
+              tooltipPlacement="bottom"
+              onClick={() => openShareChat(sessionId, message.id)}
+            />
+          )}
 
           {canContinue || message.usage ? (
             <div className={clsx(styles.bottomRight, (isLast || usageOpen) && styles.alwaysShow)}>
@@ -231,7 +251,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                   usage={message.usage}
                   model={message.model}
                   createdAt={message.createdAt}
-                  sessionId={sessionId}
+                  sessionId={readOnly ? undefined : sessionId}
                   onOpenChange={setUsageOpen}
                 />
               ) : null}

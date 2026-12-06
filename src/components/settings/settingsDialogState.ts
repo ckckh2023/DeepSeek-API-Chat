@@ -8,10 +8,14 @@ export type SettingsSection = 'general' | 'data' | 'plugins'
 export const useSettingsDialog = create(() => ({
   open: false,
   section: 'general' as SettingsSection,
+  shareLink: '',
 }))
 
 export const openSettings = (section: SettingsSection) =>
-  useSettingsDialog.setState({ open: true, section })
+  useSettingsDialog.setState({ open: true, section, shareLink: '' })
+
+export const openShareImport = (shareLink: string) =>
+  useSettingsDialog.setState({ open: true, section: 'data', shareLink })
 
 export const closeSettings = () => useSettingsDialog.setState({ open: false })
 

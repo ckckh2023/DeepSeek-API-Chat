@@ -604,6 +604,18 @@ export const selectSession = (id: string) => {
   }
 }
 
+/** 读取侧栏里的会话用于分享，保持当前打开的对话。 */
+export const loadSessionForShare = async (id: string): Promise<Session | undefined> => {
+  const epoch = historyEpoch
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return undefined
+  }
+  await ensureSessionLoaded(id)
+  return epoch === historyEpoch && !get().importingHistory && !deletingSessions.has(id)
+    ? getSession(id)
+    : undefined
+}
+
 /**
  * 追加一条从分享链接解析出的会话：先落盘再进列表，不影响已有记录。
  * 与 replaceHistory 不同，这里不做全量替换，也不锁定其他会话。

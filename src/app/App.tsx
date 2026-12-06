@@ -9,7 +9,7 @@ import {
   usePreventPageScroll,
   usePreventZoom,
 } from './viewport.js'
-import { isCapacitor } from './platform.js'
+import { isCapacitor, isWebApp } from './platform.js'
 import { setupSystemBars } from './systemBars.js'
 import { setupNativeDocuments } from './nativeDocuments.js'
 import { setupUpdateCheck } from '../services/update.js'
@@ -20,13 +20,20 @@ import {
   selectSession,
   useChatStore,
 } from '../services/chat/store.js'
+import { isShareCode } from '../services/chat/share/snapshotSchema.js'
+import { formatSnapshotLink } from '../services/chat/share/url.js'
 import { SearchPanel } from '../components/search/SearchPanel.js'
 import { HistorySearch } from '../components/search/HistorySearch.js'
 import { closeSearchPanel, useSearchPanel } from '../components/search/searchPanelState.js'
 import { SessionView } from '../components/session/SessionView.js'
+import { ShareChatDialog } from '../components/session/ShareChatDialog.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
-import { ensureApiKey, useSettingsDialog } from '../components/settings/settingsDialogState.js'
+import {
+  ensureApiKey,
+  openShareImport,
+  useSettingsDialog,
+} from '../components/settings/settingsDialogState.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
 import { ApiKeyGuide } from '../components/settings/ApiKeyGuide.js'
 import { Toast } from '../components/base/Toast.js'
@@ -120,6 +127,11 @@ export const App = () => {
 
   useEffect(() => {
     void initChat()
+    const shareCode = isWebApp() ? new URLSearchParams(window.location.search).get('share') : null
+    if (shareCode && isShareCode(shareCode)) {
+      openShareImport(formatSnapshotLink(shareCode))
+      return
+    }
     // 首次打开先在设置里输入 API Key
     ensureApiKey()
   }, [])
@@ -185,6 +197,7 @@ export const App = () => {
         <HistorySearch />
       </div>
       <SettingsDialog />
+      <ShareChatDialog />
       <ApiKeyGuide />
       <ImageViewer />
       <FileViewer />

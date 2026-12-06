@@ -8,7 +8,11 @@
     "fs:default",
     {
       "identifier": "http:default",
-      "allow": [{ "url": "https://chat.deepseek.com/*" }]
+      "allow": [
+        { "url": "https://chat.deepseek.com/*" },
+        { "url": "https://share.btir.online/shares" },
+        { "url": "https://share.btir.online/shares/*" }
+      ]
     },
     {
       "identifier": "fs:allow-mkdir",

@@ -8,7 +8,9 @@
     padding-top: 34px;
   }
 
-  &:hover .actions {
+  &:hover .actions,
+  &:hover .shareAction,
+  &:focus-within .shareAction {
     opacity: 1;
   }
 }
@@ -69,6 +71,17 @@
   transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
 
   &:focus-within {
+    opacity: 1;
+  }
+}
+
+.shareAction {
+  opacity: 0;
+  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+@media (hover: none) {
+  .shareAction {
     opacity: 1;
   }
 }

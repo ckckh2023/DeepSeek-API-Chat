@@ -1,6 +1,7 @@
 declare const styles: {
   readonly "message": string;
   readonly "actions": string;
+  readonly "shareAction": string;
   readonly "waiting": string;
   readonly "waitingDot": string;
   readonly "fading": string;

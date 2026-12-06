@@ -2,6 +2,7 @@ declare const styles: {
   readonly "container": string;
   readonly "isFirst": string;
   readonly "actions": string;
+  readonly "shareAction": string;
   readonly "files": string;
   readonly "filesWithDocuments": string;
   readonly "bubble": string;

@@ -6,7 +6,6 @@ import {
   pickNativeDocuments,
   readPickedDocument,
 } from '../../app/nativeDocuments.js'
-import { isWebApp } from '../../app/platform.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { ShareError } from '../../services/chat/share/errors.js'
 import { importSharedChat } from '../../services/chat/share/index.js'
@@ -25,6 +24,7 @@ type Status = (TranslationMessage & { error?: boolean; reason?: TranslationKey }
 
 type ImportDialogProps = {
   open: boolean
+  initialShareLink: string
   onClose: () => void
   disabled: boolean
   archiveBusy: boolean
@@ -34,11 +34,11 @@ type ImportDialogProps = {
 }
 
 /**
- * 导入弹窗：ZIP 是覆盖式导入，分享链接只追加一条，两处用文案区分。
- * 分享链接接口不支持跨域，网页版直接禁用输入并给出说明。
+ * 导入弹窗：ZIP 是覆盖式导入，分享对话只追加一条。
  */
 export const ImportDialog = ({
   open,
+  initialShareLink,
   onClose,
   disabled,
   archiveBusy,
@@ -51,10 +51,9 @@ export const ImportDialog = ({
   const inputRef = useRef<HTMLInputElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
-  const [link, setLink] = useState('')
-  const [linkBusy, setLinkBusy] = useState(false)
-  const [linkError, setLinkError] = useState<TranslationKey | null>(null)
-  const webUnsupported = isWebApp()
+  const [shareInput, setShareInput] = useState(initialShareLink)
+  const [shareBusy, setShareBusy] = useState(false)
+  const [shareError, setShareError] = useState<TranslationKey | null>(null)
 
   useEffect(() => {
     if (!mounted) {
@@ -93,22 +92,22 @@ export const ImportDialog = ({
     inputRef.current?.click()
   }
   const submit = async () => {
-    const value = link.trim()
-    if (!value || linkBusy || disabled) {
+    const value = shareInput.trim()
+    if (!value || shareBusy || disabled) {
       return
     }
-    setLinkBusy(true)
-    setLinkError(null)
+    setShareBusy(true)
+    setShareError(null)
     try {
       const session = await importSharedChat(value)
       await importSharedSession(session)
-      setLink('')
+      setShareInput('')
       onClose()
       showToast({ key: 'shareImportDone' })
     } catch (error) {
-      setLinkError(error instanceof ShareError ? error.key : 'shareImportFailed')
+      setShareError(error instanceof ShareError ? error.key : 'shareImportFailed')
     } finally {
-      setLinkBusy(false)
+      setShareBusy(false)
     }
   }
 
@@ -121,7 +120,7 @@ export const ImportDialog = ({
       onClose={onClose}
       footer={
         <div className={styles.footer}>
-          {archiveProgress || linkBusy ? (
+          {archiveProgress || shareBusy ? (
             <span className={styles.footerHint}>{t('historyImportKeepForeground')}</span>
           ) : null}
           <Button variant="outlined" size="m" className={styles.footerAction} onClick={onClose}>
@@ -176,17 +175,21 @@ export const ImportDialog = ({
 
         <section className={styles.section}>
           <div className={settingsStyles.label}>{t('shareImportTitle')}</div>
-          <div className={settingsStyles.description}>{t('shareImportDescription')}</div>
+          <div className={settingsStyles.description}>
+            {t('shareImportDescription')}
+          </div>
           <div className={styles.linkRow}>
             <input
               className={styles.input}
-              value={link}
-              placeholder={t('shareImportPlaceholder')}
+              value={shareInput}
+              placeholder="https://chat.deepseek.com/share/..."
               aria-label={t('shareImportTitle')}
-              disabled={webUnsupported || disabled || linkBusy}
+              disabled={disabled || shareBusy}
+              autoCapitalize="none"
+              spellCheck={false}
               onChange={(event) => {
-                setLink(event.target.value)
-                setLinkError(null)
+                setShareInput(event.target.value)
+                setShareError(null)
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
@@ -199,14 +202,13 @@ export const ImportDialog = ({
               variant="primary"
               size="m"
               className={clsx(settingsStyles.cellButton, settingsStyles.uploadButton)}
-              disabled={webUnsupported || disabled || linkBusy || !link.trim()}
+              disabled={disabled || shareBusy || !shareInput.trim()}
               onClick={() => void submit()}
             >
-              {linkBusy ? t('shareImportBusy') : t('shareImportAction')}
+              {shareBusy ? t('shareImportBusy') : t('shareImportAction')}
             </Button>
           </div>
-          {webUnsupported ? <p className={styles.notice}>{t('shareImportWebUnsupported')}</p> : null}
-          {linkError ? <p className={styles.error}>{t(linkError)}</p> : null}
+          {shareError ? <p className={styles.error}>{t(shareError)}</p> : null}
         </section>
       </div>
     </Modal>

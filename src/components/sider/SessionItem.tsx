@@ -10,6 +10,7 @@ import {
   IconMultiSelectOutline16,
   IconPinOutline16,
   IconTrashOutline16,
+  IconUploadOutline14,
 } from '../base/icons.js'
 import { renameSession, selectSession } from '../../services/chat/store.js'
 import { togglePinnedSession } from '../../services/chat/pinned.js'
@@ -19,6 +20,7 @@ import { IconButton } from '../base/IconButton.js'
 import { ContextMenu } from '../base/ContextMenu.js'
 import { Menu, type MenuOption } from '../base/Menu.js'
 import { useLongPressContextMenu } from '../base/useLongPressContextMenu.js'
+import { openShareChat } from '../session/ShareChatDialog.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './SessionItem.module.css'
 
@@ -69,6 +71,15 @@ export const SessionItem = memo(function SessionItem({
       label: t('sessionItemMenuRenameOption'),
       icon: <IconEditOutline16 />,
       onSelect: () => setEditing(true),
+    },
+    {
+      key: 'share',
+      label: t('sharePublishTitle'),
+      icon: <IconUploadOutline14 />,
+      onSelect: () => {
+        closeMobileSider()
+        openShareChat(session.id)
+      },
     },
     {
       key: 'multi',

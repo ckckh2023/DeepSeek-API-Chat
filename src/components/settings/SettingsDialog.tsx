@@ -112,13 +112,15 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
   const isMobile = useIsMobile()
   // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
-  const [importOpen, setImportOpen] = useState(false)
+  const [shareLink] = useState(() => useSettingsDialog.getState().shareLink)
+  const [importOpen, setImportOpen] = useState(Boolean(shareLink))
   // 切换分组不丢失正在输入的 API Key 与导入状态
   const apiKeyEditor = useApiKeyEditor()
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const historyImportProgress = useHistoryImportProgress((state) => state.progress)
   const replacingHistory = useChatStore((state) => state.importingHistory)
+  const chatReady = useChatStore((state) => state.ready)
   const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
   return (
     <>
@@ -201,8 +203,9 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
       </Modal>
       <ImportDialog
         open={importOpen}
+        initialShareLink={shareLink}
         onClose={() => setImportOpen(false)}
-        disabled={historyBusy}
+        disabled={historyBusy || !chatReady}
         archiveBusy={historyImport.busy}
         archiveProgress={historyImportProgress}
         archiveStatus={historyImport.status}

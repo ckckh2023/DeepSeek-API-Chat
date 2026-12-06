@@ -3,6 +3,8 @@
 
   &:hover .actions,
   &:focus-within .actions,
+  &:hover .shareAction,
+  &:focus-within .shareAction,
   &:hover .bottomRight,
   &:focus-within .bottomRight {
     opacity: 1;
@@ -100,6 +102,17 @@
   gap: 10px;
   opacity: 0;
   transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.shareAction {
+  opacity: 0;
+  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+@media (hover: none) {
+  .shareAction {
+    opacity: 1;
+  }
 }
 
 .bottomRight {

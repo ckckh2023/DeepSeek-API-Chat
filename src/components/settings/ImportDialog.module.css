@@ -32,7 +32,6 @@
   margin-left: auto;
 }
 
-
 .linkRow {
   display: flex;
   align-items: center;
@@ -68,13 +67,6 @@
     opacity: 0.45;
     cursor: default;
   }
-}
-
-.notice {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
 }
 
 .sectionStatus {

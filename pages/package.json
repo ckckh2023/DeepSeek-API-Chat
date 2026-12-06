@@ -1,0 +1,14 @@
+{
+  "name": "deepseek-chat-share-pages",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "wrangler pages dev",
+    "type": "wrangler types && tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "wrangler": "4.171.0"
+  }
+}

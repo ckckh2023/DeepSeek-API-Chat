@@ -43,10 +43,12 @@ export const MessageList = ({
   session,
   streaming,
   footer,
+  readOnly = false,
 }: {
   session: Session
   streaming: boolean
-  footer: React.ReactNode
+  footer?: React.ReactNode
+  readOnly?: boolean
 }) => {
   const isMobile = useIsMobile()
   const t = useTranslate()
@@ -62,7 +64,7 @@ export const MessageList = ({
   const openedAtRef = useRef(Date.now())
   const messages = getVisibleMessages(session)
   const [startIndex, setStartIndex] = useState(() =>
-    Math.max(0, messages.length - PAGE_SIZE)
+    readOnly ? 0 : Math.max(0, messages.length - PAGE_SIZE)
   )
   const [loadingOlder, setLoadingOlder] = useState(false)
   const previousLengthRef = useRef(messages.length)
@@ -86,14 +88,17 @@ export const MessageList = ({
     const el = scrollRef.current
     // 移动端编辑消息时页面不随键盘缩小，贴底会把编辑框藏到键盘后面，交给编辑框自己校正
     const revealing = isMobile && useMessageEditing.getState().ids.size > 0
-    if (el && stickyRef.current && !revealing) {
+    if (!readOnly && el && stickyRef.current && !revealing) {
       el.scrollTop = el.scrollHeight
       scrollTopRef.current = el.scrollTop
     }
-  }, [isMobile])
+  }, [isMobile, readOnly])
 
   // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
   useLayoutEffect(() => {
+    if (readOnly) {
+      return
+    }
     const content = contentRef.current
     const scroll = scrollRef.current
     if (!content || !scroll) {
@@ -103,7 +108,7 @@ export const MessageList = ({
     observer.observe(content)
     observer.observe(scroll)
     return () => observer.disconnect()
-  }, [isMobile, scrollToBottom])
+  }, [isMobile, readOnly, scrollToBottom])
 
   // 贴底时让窗口跟着末尾走，避免继续聊天把已加载的历史一直堆在 DOM 里。
   useLayoutEffect(() => {
@@ -117,6 +122,9 @@ export const MessageList = ({
 
   // 补载后把新增内容的高度加回滚动位置，保持视口内容不跳动。
   useLayoutEffect(() => {
+    if (readOnly) {
+      return
+    }
     const el = scrollRef.current
     if (!el) {
       return
@@ -138,7 +146,7 @@ export const MessageList = ({
       loadAnchorRef.current = el.scrollHeight
       setStartIndex((value) => Math.max(0, value - PAGE_SIZE))
     }
-  }, [startIndex, messages.length])
+  }, [startIndex, messages.length, readOnly])
 
   useEffect(
     () => () => {
@@ -213,6 +221,9 @@ export const MessageList = ({
 
   // 跨移动端断点时切换滚动层，并保持输入框及当前阅读位置。
   useLayoutEffect(() => {
+    if (readOnly) {
+      return
+    }
     const el = scrollRef.current
     if (!el) {
       return
@@ -244,7 +255,7 @@ export const MessageList = ({
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [isMobile, scrollToBottom, startIndex])
+  }, [isMobile, readOnly, scrollToBottom, startIndex])
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
@@ -273,6 +284,7 @@ export const MessageList = ({
                   isFirst={absoluteIndex === 0}
                   isLast={absoluteIndex === lastIndex || absoluteIndex === lastIndex - 1}
                   busy={streaming}
+                  readOnly={readOnly}
                   versions={versions.get(message.id) ?? EMPTY_VERSIONS}
                   onSelectVersion={selectVersion}
                 />
@@ -284,6 +296,7 @@ export const MessageList = ({
                   isLast={absoluteIndex === lastIndex}
                   streaming={streaming && absoluteIndex === lastIndex}
                   busy={streaming}
+                  readOnly={readOnly}
                   versions={versions.get(message.id) ?? EMPTY_VERSIONS}
                   onSelectVersion={selectVersion}
                   openedAt={openedAtRef.current}

@@ -1,0 +1,20 @@
+.description {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.link {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--dsw-alias-state-error-primary);
+}

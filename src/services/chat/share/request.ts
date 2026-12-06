@@ -1,13 +1,13 @@
 import { isCapacitor, isTauri } from '../../../app/platform.js'
 import { ShareError, failShare } from './errors.js'
+import type { ShareSnapshot } from './snapshotSchema.js'
 
 const SHARE_API = 'https://chat.deepseek.com/api/v0/share/content?share_id='
+const TIMEOUT_MS = 20_000
 
 /** 分享接口前面有 WAF 风控，缺少浏览器 UA 会被拦成 429。 */
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-
-const TIMEOUT_MS = 20_000
 
 /**
  * 读取分享内容。
@@ -48,4 +48,64 @@ export const requestShareContent = async (shareId: string): Promise<unknown> => 
     return failShare('shareImportNetworkFailed')
   }
   return failShare('shareImportWebUnsupported')
+}
+
+export const requestSharedSnapshot = async (
+  origin: string,
+  path: string,
+  snapshot?: ShareSnapshot
+): Promise<{ status: number; payload?: unknown }> => {
+  const tauri = isTauri()
+  const capacitor = isCapacitor()
+  const url = !tauri && !capacitor && window.location.origin === origin ? path : `${origin}${path}`
+  const method = snapshot ? 'POST' : 'GET'
+  const successStatus = snapshot ? 201 : 200
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (snapshot) {
+    headers['Content-Type'] = 'application/json'
+  }
+
+  if (capacitor) {
+    const { CapacitorHttp } = await import('@capacitor/core')
+    const { status, data } = await CapacitorHttp.request({
+      url,
+      method,
+      headers,
+      data: snapshot,
+      connectTimeout: TIMEOUT_MS,
+      readTimeout: TIMEOUT_MS,
+      disableRedirects: true,
+    })
+    if (status !== successStatus) {
+      return { status }
+    }
+    return { status, payload: typeof data === 'string' ? JSON.parse(data) : data }
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const init: RequestInit = {
+    method,
+    headers,
+    body: snapshot && JSON.stringify(snapshot),
+    signal: controller.signal,
+    credentials: 'omit',
+    redirect: 'error',
+  }
+  try {
+    const request = tauri ? (await import('@tauri-apps/plugin-http')).fetch : fetch
+    const response = await request(url, {
+      ...init,
+      connectTimeout: TIMEOUT_MS,
+      maxRedirections: 0,
+    })
+    const { status } = response
+    if (status !== successStatus) {
+      await response.body?.cancel().catch(() => undefined)
+      return { status }
+    }
+    return { status, payload: await response.json() }
+  } finally {
+    clearTimeout(timeout)
+  }
 }

@@ -83,24 +83,46 @@ afterEach(() => {
 
 describe('sharing across clients', () => {
   it.each([
-    [undefined, ['first prompt', 'selected reply', 'next prompt', 'next reply']],
-    ['selected reply', ['first prompt', 'selected reply']],
-    ['next prompt', ['first prompt', 'selected reply', 'next prompt']],
-  ])('shares the visible conversation through %s', async (messageId, contents) => {
+    [undefined, branchedChat, ['first prompt', 'selected reply', 'next prompt', 'next reply']],
+    ['first prompt', branchedChat, ['first prompt', 'selected reply']],
+    ['selected reply', branchedChat, ['first prompt', 'selected reply']],
+    ['next prompt', branchedChat, ['first prompt', 'selected reply', 'next prompt', 'next reply']],
+    ['message', chat, ['同一份对话']],
+  ])('shares the visible conversation through %s', async (messageId, session, contents) => {
     transport.platform = 'web'
     vi.stubGlobal('window', { location: new URL('https://share.btir.online') })
     vi.stubGlobal('fetch', transport.browser)
     transport.browser.mockResolvedValueOnce(Response.json({ code }, { status: 201 }))
-    await publishSharedChat(branchedChat, messageId)
+    await publishSharedChat(session, messageId)
 
     const [url, request] = transport.browser.mock.calls[0]
     expect(url).toBe('/shares')
     expect(request.method).toBe('POST')
     const payload = JSON.parse(request.body)
-    expect(payload.session.title).toBe(chat.title)
+    expect(payload.session.title).toBe(session.title)
     expect(payload.session.messages.map(({ content }: { content: string }) => content)).toEqual(
       contents
     )
+  })
+
+  it.each(['pending', 'streaming'] as const)('waits before sharing a %s reply', async (status) => {
+    transport.platform = 'web'
+    vi.stubGlobal('window', { location: new URL('https://share.btir.online') })
+    vi.stubGlobal('fetch', transport.browser)
+    const session = {
+      ...branchedChat,
+      messages: branchedChat.messages.map((message) =>
+        message.role === 'assistant' && message.id === 'next reply'
+          ? { ...message, status }
+          : message
+      ),
+    }
+    await expect(publishSharedChat(session, 'next prompt')).rejects.toMatchObject({
+      key: 'sharePublishReplyInProgress',
+    })
+    expect(transport.browser).not.toHaveBeenCalled()
+    expect(transport.tauri).not.toHaveBeenCalled()
+    expect(transport.capacitor).not.toHaveBeenCalled()
   })
 
   it('does not share a message outside the selected branch', async () => {

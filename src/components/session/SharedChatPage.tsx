@@ -67,24 +67,6 @@ export const SharedChatPage = ({ origin, code }: { origin: string; code: string 
         <h1 className={styles.title} title={title}>
           {title}
         </h1>
-        <div className={styles.actions}>
-          {state.status === 'ready' ? (
-            <a
-              className={clsx(buttonStyles.button, buttonStyles.outlined, buttonStyles.m, styles.action)}
-              href={`/?share=${code}`}
-            >
-              {t('sharedChatImportAction')}
-            </a>
-          ) : null}
-          <a
-            className={clsx(buttonStyles.button, buttonStyles.primary, buttonStyles.m, styles.action)}
-            href={`https://github.com/${REPOSITORY}/releases`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('sharedChatDownloadApp')}
-          </a>
-        </div>
       </header>
       <main className={styles.main}>
         {state.status === 'loading' ? (
@@ -111,6 +93,24 @@ export const SharedChatPage = ({ origin, code }: { origin: string; code: string 
           <MessageList session={state.chat} streaming={false} readOnly />
         )}
       </main>
+      <footer className={styles.actions}>
+        {state.status === 'ready' ? (
+          <a
+            className={clsx(buttonStyles.button, buttonStyles.outlined, buttonStyles.m)}
+            href={`/?share=${code}`}
+          >
+            {t('sharedChatImportAction')}
+          </a>
+        ) : null}
+        <a
+          className={clsx(buttonStyles.button, buttonStyles.primary, buttonStyles.m)}
+          href={`https://github.com/${REPOSITORY}/releases`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t('sharedChatDownloadApp')}
+        </a>
+      </footer>
       <SearchPanel />
       <Toast />
     </div>

@@ -1,6 +1,6 @@
 import { isWebApp } from '../../../app/platform.js'
 import { createId } from '../../../utils/id.js'
-import { getVisibleMessages, normalizeSession, sliceVisiblePath } from '../branches.js'
+import { getVisibleMessages, normalizeSession } from '../branches.js'
 import { describeReply } from '../describe.js'
 import { BackupError } from '../history/errors.js'
 import { toLocalSession } from '../history/toLocal.js'
@@ -68,19 +68,36 @@ const toSharedMessage = (message: Message): SharedMessage => {
   }
 }
 
+const getMessagesForShare = (session: Session, messageId?: string): Message[] => {
+  const path = getVisibleMessages(session)
+  if (messageId === undefined) {
+    return path
+  }
+  const index = path.findIndex((message) => message.id === messageId)
+  if (index < 0) {
+    return failShare('sharePublishFailed')
+  }
+  const includesReply = path[index].role === 'user' && path[index + 1]?.role === 'assistant'
+  return path.slice(0, index + (includesReply ? 2 : 1))
+}
+
 /** 生成当前分支的快照，返回可访问的分享链接。 */
 export const publishSharedChat = async (session: Session, messageId?: string): Promise<string> => {
-  const messages =
-    messageId === undefined
-      ? getVisibleMessages(session)
-      : (sliceVisiblePath(session, messageId) ?? failShare('sharePublishFailed'))
+  const messages = getMessagesForShare(session, messageId)
+  const lastMessage = messages.at(-1)
+  if (
+    lastMessage?.role === 'assistant' &&
+    (lastMessage.status === 'pending' || lastMessage.status === 'streaming')
+  ) {
+    return failShare('sharePublishReplyInProgress')
+  }
   const snapshot =
     readShareSnapshot({
       version: 1,
       session: {
         title: session.title || null,
         createdAt: session.createdAt,
-        updatedAt: messageId === undefined ? session.updatedAt : messages.at(-1)?.createdAt,
+        updatedAt: messageId === undefined ? session.updatedAt : lastMessage?.createdAt,
         messages: messages.map(toSharedMessage),
       },
     }) ?? failShare('sharePublishEmpty')

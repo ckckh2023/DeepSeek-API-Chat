@@ -88,9 +88,6 @@ export const SelectSessionsDialog = ({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="outlined" size="m" onClick={onCancel}>
-            {t('cancel')}
-          </Button>
           <Button
             variant={copy.variant}
             size="m"
@@ -98,6 +95,9 @@ export const SelectSessionsDialog = ({
             onClick={() => onConfirm(selectedIds)}
           >
             {t(copy.action, { count: selectedIds.size })}
+          </Button>
+          <Button variant="outlined" size="m" onClick={onCancel}>
+            {t('close')}
           </Button>
         </>
       }

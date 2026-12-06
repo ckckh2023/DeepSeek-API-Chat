@@ -47,6 +47,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.Window;
@@ -753,6 +754,16 @@ public class MainActivity extends BridgeActivity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/zip");
             intent.putExtra(Intent.EXTRA_TITLE, name);
+            // 把系统「保存到」对话框的初始位置建议为 Documents（部分 ROM 可能忽略）。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+              try {
+                intent.putExtra(
+                    Intent.EXTRA_INITIAL_URI,
+                    DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents", "primary:Documents"));
+              } catch (Exception ignored) {
+              }
+            }
             pendingExportPath = sourcePath;
             try {
               startActivityForResult(intent, REQUEST_SAVE_DOCUMENT);

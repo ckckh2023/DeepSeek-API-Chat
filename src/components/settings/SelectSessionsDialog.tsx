@@ -4,6 +4,7 @@ import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
+import { usePresence } from '../base/usePresence.js'
 import { SessionItem } from '../sider/SessionItem.js'
 import styles from './SelectSessionsDialog.module.css'
 
@@ -40,15 +41,18 @@ const noop = () => {}
 
 /**
  * 勾选要处理的对话：复用侧栏的多选列表项（带选择圈），默认全选。
- * 导入时勾选要恢复的会话（覆盖现有），导出时勾选要打包的会话。
+ * 导入时勾选要恢复/追加的会话，导出时勾选要打包的会话。
+ * 用 usePresence 驱动进出场，关闭时保留 DOM 播放退场动画。
  */
 export const SelectSessionsDialog = ({
+  open,
   sessions,
   mode,
   onCancel,
   onConfirm,
   onAppend,
 }: {
+  open: boolean
   sessions: SessionSummary[]
   mode: Mode
   onCancel: () => void
@@ -58,19 +62,34 @@ export const SelectSessionsDialog = ({
 }) => {
   const t = useTranslate()
   const copy = COPY[mode]
+  const { mounted, visible } = usePresence(open)
+  // 退场动画期间父级可能已清空 sessions，缓存最近一次非空列表，保证退场时仍有内容。
+  const lastSessions = useRef(sessions)
+  if (sessions.length > 0) {
+    lastSessions.current = sessions
+  }
+  const items = sessions.length > 0 ? sessions : lastSessions.current
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
-    () => new Set(sessions.map((session) => session.id))
+    () => new Set(items.map((session) => session.id))
   )
-  // 移动端返回键先关闭这个选择弹窗，而不是关掉下面的设置页。
+  // 每次打开都回到全选。
+  useEffect(() => {
+    if (open) {
+      setSelectedIds(new Set(sessions.map((session) => session.id)))
+    }
+  }, [open, sessions])
+  // 移动端返回键优先关闭这个选择弹窗（含退场动画期间），不连带关闭下面的设置页。
   const cancelRef = useRef(onCancel)
   cancelRef.current = onCancel
-  useEffect(() => pushBackHandler(() => cancelRef.current()), [])
+  useEffect(() => {
+    if (!mounted) {
+      return
+    }
+    return pushBackHandler(() => cancelRef.current())
+  }, [mounted])
   // 与侧栏一致，按最近更新排序，用户更容易认出要处理的对话。
-  const sorted = useMemo(
-    () => [...sessions].sort((a, b) => b.updatedAt - a.updatedAt),
-    [sessions]
-  )
-  const allSelected = sessions.length > 0 && selectedIds.size === sessions.length
+  const sorted = useMemo(() => [...items].sort((a, b) => b.updatedAt - a.updatedAt), [items])
+  const allSelected = items.length > 0 && selectedIds.size === items.length
   const toggle = (id: string) =>
     setSelectedIds((prev) => {
       const next = new Set(prev)
@@ -82,12 +101,17 @@ export const SelectSessionsDialog = ({
       return next
     })
   const toggleAll = () =>
-    setSelectedIds(allSelected ? new Set() : new Set(sessions.map((session) => session.id)))
+    setSelectedIds(allSelected ? new Set() : new Set(items.map((session) => session.id)))
+
+  if (!mounted) {
+    return null
+  }
 
   return (
     <Modal
       title={t(copy.title)}
       className={styles.dialog}
+      state={visible ? 'open' : 'closed'}
       onClose={onCancel}
       footer={
         <>
@@ -118,7 +142,7 @@ export const SelectSessionsDialog = ({
       <p className={styles.hint}>{t(copy.hint)}</p>
       <div className={styles.toolbar}>
         <span className={styles.count}>
-          {t('historyImportSelectCount', { count: selectedIds.size, total: sessions.length })}
+          {t('historyImportSelectCount', { count: selectedIds.size, total: items.length })}
         </span>
         <button type="button" className={styles.toggleAll} onClick={toggleAll}>
           {t(allSelected ? 'historyImportSelectNone' : 'historyImportSelectAll')}

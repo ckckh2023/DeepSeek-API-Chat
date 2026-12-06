@@ -214,15 +214,14 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
         onSelectArchive={historyImport.select}
       />
       <ImportConflictDialog />
-      {historyImport.file && historyImport.entries ? (
-        <SelectSessionsDialog
-          sessions={historyImport.entries}
-          mode="import"
-          onCancel={historyImport.cancel}
-          onConfirm={historyImport.confirm}
-          onAppend={historyImport.append}
-        />
-      ) : null}
+      <SelectSessionsDialog
+        open={Boolean(historyImport.file && historyImport.entries)}
+        sessions={historyImport.entries ?? []}
+        mode="import"
+        onCancel={historyImport.cancel}
+        onConfirm={historyImport.confirm}
+        onAppend={historyImport.append}
+      />
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
     </>
   )
@@ -1576,17 +1575,16 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
           {t('exportAllDownload')}
         </Button>
       </div>
-      {selectOpen ? (
-        <SelectSessionsDialog
-          sessions={sessions}
-          mode="export"
-          onCancel={() => setSelectOpen(false)}
-          onConfirm={(ids) => {
-            setSelectOpen(false)
-            void onExport(ids)
-          }}
-        />
-      ) : null}
+      <SelectSessionsDialog
+        open={selectOpen}
+        sessions={sessions}
+        mode="export"
+        onCancel={() => setSelectOpen(false)}
+        onConfirm={(ids) => {
+          setSelectOpen(false)
+          void onExport(ids)
+        }}
+      />
     </div>
   )
 }

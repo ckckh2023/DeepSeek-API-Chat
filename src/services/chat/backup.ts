@@ -30,10 +30,11 @@ export const historyArchiveFileName = () => backupFileName(new Date())
  * 导出开始时的会话快照：列表和已加载内容固定，
  * 未打开的会话逐条读取，不把详情缓存撑大。
  */
-const snapshotHistory = () => {
+const snapshotHistory = (ids?: ReadonlySet<string>) => {
   const { sessions, sessionCache } = useChatStore.getState()
+  const picked = ids ? sessions.filter((summary) => ids.has(summary.id)) : sessions
   async function* readSessions(): AsyncGenerator<Session> {
-    for (const summary of sessions) {
+    for (const summary of picked) {
       const session = Object.hasOwn(sessionCache, summary.id)
         ? sessionCache[summary.id]
         : await db.loadSession(summary.id)
@@ -44,15 +45,16 @@ const snapshotHistory = () => {
       yield { ...session, ...summary }
     }
   }
-  return { sessions, readSessions }
+  return { sessions: picked, readSessions }
 }
 
 /** 导出为历史会话导出格式的 ZIP，可再次导入（桌面与网页用，结果在内存）。 */
 export const exportHistory = (
-  onProgress?: (progress: HistoryExportProgress) => void
+  onProgress?: (progress: HistoryExportProgress) => void,
+  ids?: ReadonlySet<string>
 ): Promise<{ name: string; blob: Blob; count: number }> =>
   enqueueBackup(async () => {
-    const { sessions, readSessions } = snapshotHistory()
+    const { sessions, readSessions } = snapshotHistory(ids)
     const { exportArchive } = await import('./history/exportArchive.js')
     const now = new Date()
     const blob = await exportArchive(readSessions(), {
@@ -68,10 +70,11 @@ export const exportHistory = (
  */
 export const exportHistoryToSink = (
   onProgress: (progress: HistoryExportProgress) => void,
-  onChunk: (chunk: Uint8Array) => Promise<void>
+  onChunk: (chunk: Uint8Array) => Promise<void>,
+  ids?: ReadonlySet<string>
 ): Promise<number> =>
   enqueueBackup(async () => {
-    const { sessions, readSessions } = snapshotHistory()
+    const { sessions, readSessions } = snapshotHistory(ids)
     const { exportArchiveStream } = await import('./history/exportArchive.js')
     return exportArchiveStream(readSessions(), {
       total: sessions.length,

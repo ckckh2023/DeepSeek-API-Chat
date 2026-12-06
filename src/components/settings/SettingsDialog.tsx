@@ -22,6 +22,7 @@ import {
   type HistoryExportProgress,
 } from '../../services/chat/backup.js'
 import type { SessionIndexEntry } from '../../services/chat/history/format.js'
+import type { SessionSummary } from '../../services/chat/types.js'
 import { ExportProgress } from './ExportProgress.js'
 import { isCapacitor, isTauri } from '../../app/platform.js'
 import { saveNativeDocument } from '../../app/nativeDocuments.js'
@@ -213,7 +214,8 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
       />
       {historyImport.file && historyImport.entries ? (
         <SelectSessionsDialog
-          entries={historyImport.entries}
+          sessions={historyImport.entries}
+          mode="import"
           onCancel={historyImport.cancel}
           onConfirm={historyImport.confirm}
         />
@@ -1198,10 +1200,18 @@ const SettingCell = ({
   )
 }
 
+/** 归档 index 条目转成勾选列表需要的摘要；缺失标题按「新对话」显示。 */
+const archiveEntryToSummary = (entry: SessionIndexEntry): SessionSummary => ({
+  id: entry.id,
+  title: entry.title ?? '',
+  createdAt: Date.parse(entry.inserted_at),
+  updatedAt: Date.parse(entry.updated_at),
+})
+
 /** 选文件后先解析归档列出对话；勾选确认后再做选择性覆盖导入，任何错误都提示导入失败。 */
 const useHistoryImport = () => {
   const [file, setFile] = useState<File | null>(null)
-  const [entries, setEntries] = useState<SessionIndexEntry[] | null>(null)
+  const [entries, setEntries] = useState<SessionSummary[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [parsing, setParsing] = useState(false)
   const [status, setStatus] = useState<Status>(null)
@@ -1222,7 +1232,7 @@ const useHistoryImport = () => {
         return
       }
       setFile(picked)
-      setEntries(list)
+      setEntries(list.map(archiveEntryToSummary))
     } catch {
       setStatus({ key: 'historyImportFailed', error: true })
     } finally {
@@ -1389,12 +1399,14 @@ const HiddenHistorySetting = () => {
 /** 将全部会话及图片导出为 ZIP 文件并下载 */
 const ExportHistory = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
-  const empty = useChatStore((state) => state.sessions.length === 0)
+  const sessions = useChatStore((state) => state.sessions)
+  const empty = sessions.length === 0
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)
   const [progress, setProgress] = useState<HistoryExportProgress | null>(null)
+  const [selectOpen, setSelectOpen] = useState(false)
 
-  const onExport = async () => {
+  const onExport = async (ids: ReadonlySet<string>) => {
     setBusy(true)
     setStatus(null)
     try {
@@ -1406,7 +1418,7 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
         )
         setProgress({ phase: 'writing', percent: 0 })
         const writer = await createArchiveFileWriter(name)
-        const count = await exportHistoryToSink(setProgress, writer.push)
+        const count = await exportHistoryToSink(setProgress, writer.push, ids)
         setProgress({ phase: 'saving' })
         const { uri, savedToDocuments } = await writer.finish()
         if (savedToDocuments) {
@@ -1448,7 +1460,7 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
         return
       }
       setProgress({ phase: 'collecting', done: 0, total: 0 })
-      const { name, blob, count } = await exportHistory(setProgress)
+      const { name, blob, count } = await exportHistory(setProgress, ids)
       // 打包完成后进入写文件/分享阶段，进度条转为「正在保存」
       setProgress({ phase: 'saving' })
       if (isTauri()) {
@@ -1502,12 +1514,23 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
           size="m"
           className={styles.cellButton}
           disabled={disabled || busy || empty}
-          onClick={() => void onExport()}
+          onClick={() => setSelectOpen(true)}
         >
           <IconDownloadOutline16 />
           {t('exportAllDownload')}
         </Button>
       </div>
+      {selectOpen ? (
+        <SelectSessionsDialog
+          sessions={sessions}
+          mode="export"
+          onCancel={() => setSelectOpen(false)}
+          onConfirm={(ids) => {
+            setSelectOpen(false)
+            void onExport(ids)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

@@ -78,6 +78,36 @@ export const checkArchiveFormat = async (file: File): Promise<void> => {
   fail('backupUnrecognized')
 }
 
+/**
+ * 预解析归档中的会话清单（index），供导入前勾选要恢复的对话。
+ * index 位于全部会话 JSON 之后、图片之前，因此需要流式跳过前面的条目再读取。
+ */
+export const readArchiveIndex = async (file: File): Promise<SessionIndexEntry[]> => {
+  if (!(await isZipFile(file))) {
+    fail('backupUnrecognized')
+  }
+  let manifest = false
+  try {
+    for await (const entry of readArchive(file)) {
+      if (!manifest) {
+        if (entry.path !== MANIFEST_PATH) {
+          fail('backupUnrecognized')
+        }
+        checkManifest(await readJson(entry))
+        manifest = true
+        continue
+      }
+      if (entry.path === INDEX_PATH) {
+        return readSessionIndex(await readJson(entry))
+      }
+      await skipEntry(entry)
+    }
+  } catch (error) {
+    throw error instanceof ArchiveError ? new BackupError('backupIncomplete') : error
+  }
+  return fail('backupIncomplete')
+}
+
 /** 解压写入占导入进度的绝大部分，MIME 回填通常很快。 */
 const EXTRACT_SHARE = 0.98
 
@@ -90,7 +120,8 @@ const EXTRACT_SHARE = 0.98
  */
 export const importArchive = async (
   file: File,
-  onProgress?: (ratio: number) => void
+  onProgress?: (ratio: number) => void,
+  selectedIds?: ReadonlySet<string>
 ): Promise<void> => {
   const report = (ratio: number) => onProgress?.(Math.min(1, Math.max(0, ratio)))
   if (!(await isZipFile(file))) {
@@ -162,38 +193,43 @@ export const importArchive = async (
         // 账号信息（已脱敏）不导入；文件可能缺失。
         await skipEntry(entry)
       } else if (sessionId !== null && !index) {
-        if (sessionBatchBytes + entry.size > maxSessionBatchBytes) {
-          await flushSessions()
-        }
-        const local = toLocalSession(readSessionFile(await readJson(entry)))
-        if (local.session.id !== sessionId || imported.has(sessionId)) {
-          fail('backupIncomplete')
-        }
-        imported.add(sessionId)
-        currentSessionId = sessionId
-        for (const [imagePath, id] of local.images) {
-          images.set(imagePath, id)
-        }
-        for (const message of local.session.messages) {
-          if (message.role !== 'user') {
-            continue
+        if (selectedIds && !selectedIds.has(sessionId)) {
+          // 未勾选的会话直接跳过，不解析、不写入暂存；其图片随后按 imported 判断一并跳过。
+          await skipEntry(entry)
+        } else {
+          if (sessionBatchBytes + entry.size > maxSessionBatchBytes) {
+            await flushSessions()
           }
-          for (const attachment of message.files) {
-            let sessions = fileSessions.get(attachment.id)
-            if (!sessions) {
-              sessions = new Set()
-              fileSessions.set(attachment.id, sessions)
+          const local = toLocalSession(readSessionFile(await readJson(entry)))
+          if (local.session.id !== sessionId || imported.has(sessionId)) {
+            fail('backupIncomplete')
+          }
+          imported.add(sessionId)
+          currentSessionId = sessionId
+          for (const [imagePath, id] of local.images) {
+            images.set(imagePath, id)
+          }
+          for (const message of local.session.messages) {
+            if (message.role !== 'user') {
+              continue
             }
-            sessions.add(sessionId)
+            for (const attachment of message.files) {
+              let sessions = fileSessions.get(attachment.id)
+              if (!sessions) {
+                sessions = new Set()
+                fileSessions.set(attachment.id, sessions)
+              }
+              sessions.add(sessionId)
+            }
           }
-        }
-        sessionBatch.push(local.session)
-        sessionBatchBytes += entry.size
-        if (
-          sessionBatch.length >= maxSessionBatchCount ||
-          sessionBatchBytes >= maxSessionBatchBytes
-        ) {
-          await flushSessions()
+          sessionBatch.push(local.session)
+          sessionBatchBytes += entry.size
+          if (
+            sessionBatch.length >= maxSessionBatchCount ||
+            sessionBatchBytes >= maxSessionBatchBytes
+          ) {
+            await flushSessions()
+          }
         }
       } else if (path === INDEX_PATH && !index) {
         index = readSessionIndex(await readJson(entry))
@@ -216,13 +252,14 @@ export const importArchive = async (
   if (!manifest) {
     fail('backupUnrecognized')
   }
-  // index 只列出成功写出的会话，与会话文件一一对应。
+  // index 只列出成功写出的会话；选择性导入时 imported 是 index 的子集。
   const listed = new Set(index?.map((entry) => entry.id))
+  const unlisted = [...imported].some((id) => !listed.has(id))
   if (
     !index ||
     listed.size !== index.length ||
-    listed.size !== imported.size ||
-    [...imported].some((id) => !listed.has(id))
+    unlisted ||
+    (selectedIds ? imported.size !== selectedIds.size : listed.size !== imported.size)
   ) {
     fail('backupIncomplete')
   }

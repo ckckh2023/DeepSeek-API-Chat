@@ -18,8 +18,11 @@ import {
   exportHistoryToSink,
   historyArchiveFileName,
   importHistory,
+  readHistoryArchiveSessions,
   type HistoryExportProgress,
 } from '../../services/chat/backup.js'
+import type { SessionIndexEntry } from '../../services/chat/history/format.js'
+import type { SessionSummary } from '../../services/chat/types.js'
 import { ExportProgress } from './ExportProgress.js'
 import { isCapacitor, isTauri } from '../../app/platform.js'
 import { saveNativeDocument } from '../../app/nativeDocuments.js'
@@ -77,6 +80,8 @@ import {
 } from './historyImportState.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { ImportDialog } from './ImportDialog.js'
+import { ImportConflictDialog } from './ImportConflictDialog.js'
+import { SelectSessionsDialog } from './SelectSessionsDialog.js'
 import { SettingsNavSwitch } from './SettingsNavSwitch.js'
 import { ImportProgress } from './ImportProgress.js'
 import { UpdateCheck } from './UpdateCheck.js'
@@ -211,7 +216,15 @@ const SettingsContent = ({ state }: { state: 'open' | 'closed' }) => {
         archiveStatus={historyImport.status}
         onSelectArchive={historyImport.select}
       />
-      {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
+      <ImportConflictDialog />
+      <SelectSessionsDialog
+        open={Boolean(historyImport.file && historyImport.entries)}
+        sessions={historyImport.entries ?? []}
+        mode="import"
+        onCancel={historyImport.cancel}
+        onConfirm={historyImport.confirm}
+        onAppend={historyImport.append}
+      />
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
     </>
   )
@@ -364,37 +377,6 @@ const ThinkingCollapseSetting = () => {
   )
 }
 
-/** 覆盖导入的二次确认，叠在设置弹窗上 */
-const ImportConfirm = ({
-  historyImport,
-}: {
-  historyImport: ReturnType<typeof useHistoryImport>
-}) => {
-  const t = useTranslate()
-  const cancelRef = useRef(historyImport.cancel)
-  cancelRef.current = historyImport.cancel
-  // 返回键先关确认弹窗，再关下面的导入弹窗
-  useEffect(() => pushBackHandler(() => cancelRef.current()), [])
-  return (
-    <Modal
-      title={t('historyImportConfirmTitle')}
-      className={styles.importConfirm}
-      onClose={historyImport.cancel}
-      footer={
-        <>
-          <Button variant="outlined" size="m" autoFocus onClick={historyImport.cancel}>
-            {t('cancel')}
-          </Button>
-          <Button variant="dangerOutlined" size="m" onClick={() => void historyImport.confirm()}>
-            {t('historyImportConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <div className={styles.importConfirmText}>{t('historyImportConfirmDescription')}</div>
-    </Modal>
-  )
-}
 
 const themeOptions: { value: ThemePreference; label: TranslationKey }[] = [
   { value: 'light', label: 'avatarMenuSettingsDialogThemeSelectLightOption' },
@@ -1223,33 +1205,91 @@ const SettingCell = ({
   )
 }
 
-/** 选文件后先提示覆盖；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
+/** 归档 index 条目转成勾选列表需要的摘要；缺失标题按「新对话」显示。 */
+const archiveEntryToSummary = (entry: SessionIndexEntry): SessionSummary => ({
+  id: entry.id,
+  title: entry.title ?? '',
+  createdAt: Date.parse(entry.inserted_at),
+  updatedAt: Date.parse(entry.updated_at),
+})
+
+/** 追加导入结果文案：有跳过时补充跳过数量。 */
+const appendStatus = (imported: number, skipped: number): Status => {
+  if (skipped > 0) {
+    return {
+      key: imported === 1 ? 'historyAppendedSkippedOne' : 'historyAppendedSkipped',
+      params: { count: imported, skipped },
+    }
+  }
+  return {
+    key: imported === 1 ? 'historyAppendedOne' : 'historyAppended',
+    params: { count: imported },
+  }
+}
+
+/** 选文件后先解析归档列出对话；勾选确认后再做选择性覆盖导入，任何错误都提示导入失败。 */
 const useHistoryImport = () => {
   const [file, setFile] = useState<File | null>(null)
+  const [entries, setEntries] = useState<SessionSummary[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [parsing, setParsing] = useState(false)
   const [status, setStatus] = useState<Status>(null)
   const importing = useRef(false)
 
-  const confirm = async () => {
+  // 选中 ZIP 后先解析会话清单：成功才打开选择弹窗，失败直接提示。
+  const select = async (picked: File) => {
+    setStatus(null)
+    setFile(null)
+    setEntries(null)
+    setParsing(true)
+    // 解析 ZIP 中央目录期间没有字节进度，先显示不确定的「正在解析文件」。
+    setHistoryImportProgress({ phase: 'parsing' })
+    try {
+      const list = await readHistoryArchiveSessions(picked)
+      if (list.length === 0) {
+        setStatus({ key: 'historyImportSelectEmpty', error: true })
+        return
+      }
+      setFile(picked)
+      setEntries(list.map(archiveEntryToSummary))
+    } catch {
+      setStatus({ key: 'historyImportFailed', error: true })
+    } finally {
+      setParsing(false)
+      setHistoryImportProgress(null)
+    }
+  }
+
+  // 用户在弹窗里确认勾选的对话后，执行选择性覆盖导入。
+  const confirm = async (selectedIds: ReadonlySet<string>) => {
     if (!file || importing.current) {
       return
     }
     importing.current = true
+    const target = file
     setFile(null)
+    setEntries(null)
     setBusy(true)
     setStatus(null)
-    // 解析 ZIP 中央目录期间没有字节进度，先显示不确定的「正在解析文件」。
-    setHistoryImportProgress({ phase: 'parsing' })
+    setHistoryImportProgress({ phase: 'importing', percent: 0 })
     try {
-      const count = await importHistory(file, (ratio) => {
-        // 进度条只显示整数百分比，避免每个解压分块都触发渲染。
-        const percent = Math.round(ratio * 100)
-        const current = useHistoryImportProgress.getState().progress
-        if (current?.phase !== 'importing' || current.percent !== percent) {
-          setHistoryImportProgress({ phase: 'importing', percent })
-        }
+      const { imported } = await importHistory(
+        target,
+        (ratio) => {
+          // 进度条只显示整数百分比，避免每个解压分块都触发渲染。
+          const percent = Math.round(ratio * 100)
+          const current = useHistoryImportProgress.getState().progress
+          if (current?.phase !== 'importing' || current.percent !== percent) {
+            setHistoryImportProgress({ phase: 'importing', percent })
+          }
+        },
+        selectedIds,
+        'replace'
+      )
+      setStatus({
+        key: imported === 1 ? 'historyImportedOne' : 'historyImported',
+        params: { count: imported },
       })
-      setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
     } catch {
       setStatus({ key: 'historyImportFailed', error: true })
     } finally {
@@ -1259,7 +1299,50 @@ const useHistoryImport = () => {
     }
   }
 
-  return { file, busy, status, select: setFile, cancel: () => setFile(null), confirm }
+  // 追加：把勾选的会话并入现有对话；与本地 id 重复时由 ImportConflictDialog 让用户选覆盖或跳过。
+  const append = async (selectedIds: ReadonlySet<string>) => {
+    if (!file || importing.current) {
+      return
+    }
+    importing.current = true
+    const target = file
+    setFile(null)
+    setEntries(null)
+    setBusy(true)
+    setStatus(null)
+    setHistoryImportProgress({ phase: 'importing', percent: 0 })
+    try {
+      const { imported, skipped } = await importHistory(
+        target,
+        (ratio) => {
+          const percent = Math.round(ratio * 100)
+          const current = useHistoryImportProgress.getState().progress
+          if (current?.phase !== 'importing' || current.percent !== percent) {
+            setHistoryImportProgress({ phase: 'importing', percent })
+          }
+        },
+        selectedIds,
+        'append'
+      )
+      setStatus(appendStatus(imported, skipped))
+    } catch {
+      setStatus({ key: 'historyImportFailed', error: true })
+    } finally {
+      importing.current = false
+      setBusy(false)
+      setHistoryImportProgress(null)
+    }
+  }
+
+  // 取消选择：非导入过程中关闭弹窗并清空文件。
+  const cancel = () => {
+    if (!importing.current) {
+      setFile(null)
+      setEntries(null)
+    }
+  }
+
+  return { file, entries, busy: busy || parsing, status, select, cancel, confirm, append }
 }
 
 /** 导入入口：打开导入弹窗；ZIP 仍是覆盖式导入。 */
@@ -1374,12 +1457,14 @@ const HiddenHistorySetting = () => {
 /** 将全部会话及图片导出为 ZIP 文件并下载 */
 const ExportHistory = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
-  const empty = useChatStore((state) => state.sessions.length === 0)
+  const sessions = useChatStore((state) => state.sessions)
+  const empty = sessions.length === 0
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)
   const [progress, setProgress] = useState<HistoryExportProgress | null>(null)
+  const [selectOpen, setSelectOpen] = useState(false)
 
-  const onExport = async () => {
+  const onExport = async (ids: ReadonlySet<string>) => {
     setBusy(true)
     setStatus(null)
     try {
@@ -1391,7 +1476,7 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
         )
         setProgress({ phase: 'writing', percent: 0 })
         const writer = await createArchiveFileWriter(name)
-        const count = await exportHistoryToSink(setProgress, writer.push)
+        const count = await exportHistoryToSink(setProgress, writer.push, ids)
         setProgress({ phase: 'saving' })
         const { uri, savedToDocuments } = await writer.finish()
         if (savedToDocuments) {
@@ -1433,7 +1518,7 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
         return
       }
       setProgress({ phase: 'collecting', done: 0, total: 0 })
-      const { name, blob, count } = await exportHistory(setProgress)
+      const { name, blob, count } = await exportHistory(setProgress, ids)
       // 打包完成后进入写文件/分享阶段，进度条转为「正在保存」
       setProgress({ phase: 'saving' })
       if (isTauri()) {
@@ -1487,12 +1572,22 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
           size="m"
           className={styles.cellButton}
           disabled={disabled || busy || empty}
-          onClick={() => void onExport()}
+          onClick={() => setSelectOpen(true)}
         >
           <IconDownloadOutline16 />
           {t('exportAllDownload')}
         </Button>
       </div>
+      <SelectSessionsDialog
+        open={selectOpen}
+        sessions={sessions}
+        mode="export"
+        onCancel={() => setSelectOpen(false)}
+        onConfirm={(ids) => {
+          setSelectOpen(false)
+          void onExport(ids)
+        }}
+      />
     </div>
   )
 }

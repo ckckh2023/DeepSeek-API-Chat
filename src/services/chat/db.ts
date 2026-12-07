@@ -324,6 +324,85 @@ export const commitStaging = async (
   return summaries
 }
 
+/** 读取暂存会话与正式库已有会话 id 的交集，用于追加导入前提示重复。 */
+export const findStagingConflicts = async (): Promise<string[]> => {
+  const tx = (await getDB()).transaction(['sessions', 'sessionsStaging'], 'readonly')
+  const [stagingKeys, liveKeys] = await Promise.all([
+    tx.objectStore('sessionsStaging').getAllKeys(),
+    tx.objectStore('sessions').getAllKeys(),
+  ])
+  await tx.done
+  const live = new Set<string>(liveKeys as string[])
+  return (stagingKeys as string[]).filter((id) => live.has(id))
+}
+
+/**
+ * 追加导入：把暂存里的会话合并进正式库，**不清空**已有数据。
+ * 冲突 id 在 overwriteConflicts=true 时用归档版本覆盖，否则跳过；只写入保留会话引用到的原件。
+ * 成功后在同一事务内清空暂存，失败整体回滚。
+ */
+export const mergeStagingIntoLive = async (
+  conflictIds: ReadonlySet<string>,
+  overwriteConflicts: boolean,
+  onProgress?: (ratio: number) => void
+): Promise<{ summaries: SessionSummary[]; skipped: number }> => {
+  const summaries: SessionSummary[] = []
+  let skipped = 0
+  const tx = (await getDB()).transaction(
+    ['sessions', 'sessionSummaries', 'files', 'sessionsStaging', 'filesStaging'],
+    'readwrite'
+  )
+  const total =
+    (await tx.objectStore('sessionsStaging').count()) +
+    (await tx.objectStore('filesStaging').count())
+  let moved = 0
+  const advance = () => {
+    moved += 1
+    if (total > 0) {
+      onProgress?.(moved / total)
+    }
+  }
+  const keepFiles = new Set<string>()
+  try {
+    for (
+      let cursor = await tx.objectStore('sessionsStaging').openCursor();
+      cursor;
+      cursor = await cursor.continue()
+    ) {
+      const session = cursor.value
+      if (conflictIds.has(session.id) && !overwriteConflicts) {
+        skipped += 1
+      } else {
+        const summary = storedSummary(session)
+        await tx.objectStore('sessions').put(session)
+        await tx.objectStore('sessionSummaries').put(summary)
+        summaries.push(toSessionSummary(summary))
+        for (const id of summary.fileIds) {
+          keepFiles.add(id)
+        }
+      }
+      advance()
+    }
+    for (
+      let cursor = await tx.objectStore('filesStaging').openCursor();
+      cursor;
+      cursor = await cursor.continue()
+    ) {
+      if (keepFiles.has(cursor.value.id)) {
+        await tx.objectStore('files').put(cursor.value)
+      }
+      advance()
+    }
+    await tx.objectStore('sessionsStaging').clear()
+    await tx.objectStore('filesStaging').clear()
+  } catch (error) {
+    abortTransaction(tx)
+    throw error
+  }
+  await tx.done
+  return { summaries, skipped }
+}
+
 /** 本地存储失败不打断对话，只在控制台留痕 */
 export const reportStorageError = (action: string) => (error: unknown) => {
   // eslint-disable-next-line no-console

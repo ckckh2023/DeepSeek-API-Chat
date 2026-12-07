@@ -117,6 +117,8 @@ type ChatState = {
   activeId: string | null
   /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
+  /** 追加导入遇到重复会话 id 时挂起的确认（数量），null 表示无待决冲突。 */
+  importConflict: { count: number } | null
 }
 
 export const useChatStore = create<ChatState>(() => ({
@@ -129,6 +131,7 @@ export const useChatStore = create<ChatState>(() => ({
   sessionSaveErrors: {},
   activeId: null,
   streaming: {},
+  importConflict: null,
 }))
 
 const { getState: get, setState: set } = useChatStore
@@ -506,6 +509,82 @@ export const replaceHistory = async (
     } else if (!ready) {
       void initChat()
     }
+  }
+}
+
+export type ImportConflictResolution = 'overwrite' | 'skip'
+
+/** 追加导入的重复会话确认：等待界面点击「全部覆盖」或「全部跳过」。 */
+let conflictResolve: ((decision: ImportConflictResolution) => void) | null = null
+
+/** 界面据用户选择决断，继续被挂起的追加导入。 */
+export const resolveImportConflict = (decision: ImportConflictResolution) => {
+  const resolve = conflictResolve
+  conflictResolve = null
+  resolve?.(decision)
+}
+
+/**
+ * 追加导入：把归档中选中的会话合并进现有对话，**不清空**已有记录。
+ * 遇到与本地 id 重复的会话时挂起并请求界面选择「全部覆盖 / 全部跳过」。
+ * 返回实际写入与跳过的会话数。
+ */
+export const appendHistory = async (
+  write: (onProgress: (ratio: number) => void) => Promise<void>,
+  onProgress?: (ratio: number) => void
+): Promise<{ imported: number; skipped: number }> => {
+  if (get().importingHistory) {
+    throw new Error('History import is already in progress')
+  }
+  set({ importingHistory: true, importConflict: null })
+  try {
+    await db.clearStaging()
+    let summaries: SessionSummary[]
+    let skipped = 0
+    try {
+      await write((ratio) =>
+        onProgress?.(Math.min(HISTORY_WRITE_SHARE, Math.max(0, ratio) * HISTORY_WRITE_SHARE))
+      )
+      onProgress?.(HISTORY_WRITE_SHARE)
+      const conflicts = await db.findStagingConflicts()
+      let overwrite = true
+      if (conflicts.length > 0) {
+        const decision = await new Promise<ImportConflictResolution>((resolve) => {
+          conflictResolve = resolve
+          set({ importConflict: { count: conflicts.length } })
+        })
+        overwrite = decision === 'overwrite'
+      }
+      set({ importConflict: null })
+      const result = await db.mergeStagingIntoLive(new Set(conflicts), overwrite, (ratio) =>
+        onProgress?.(
+          HISTORY_WRITE_SHARE + Math.min(1, Math.max(0, ratio)) * (1 - HISTORY_WRITE_SHARE)
+        )
+      )
+      summaries = result.summaries
+      skipped = result.skipped
+      onProgress?.(1)
+    } catch (error) {
+      await db.clearStaging().catch(db.reportStorageError('clear unfinished history import'))
+      throw error
+    }
+    // 覆盖的会话要丢弃旧缓存，新增/覆盖的摘要并入列表，其余保持不变。
+    const incoming = new Set(summaries.map((summary) => summary.id))
+    const nextCache = { ...get().sessionCache }
+    for (const id of incoming) {
+      delete nextCache[id]
+    }
+    set((state) => ({
+      sessions: sortSessions([
+        ...summaries,
+        ...state.sessions.filter((item) => !incoming.has(item.id)),
+      ]),
+      sessionCache: nextCache,
+    }))
+    return { imported: summaries.length, skipped }
+  } finally {
+    set({ importingHistory: false, importConflict: null })
+    retrySaveSessions()
   }
 }
 

@@ -16,6 +16,7 @@
 .actions {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   padding: 8px 18px calc(12px + var(--safe-bottom));

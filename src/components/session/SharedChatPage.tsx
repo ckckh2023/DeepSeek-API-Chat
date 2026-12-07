@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { ShareError } from '../../services/chat/share/errors.js'
 import { readSharedChat } from '../../services/chat/share/index.js'
+import { getNativeImportLink } from '../../services/chat/share/nativeLink.js'
 import type { Session } from '../../services/chat/types.js'
 import { useSettings } from '../../services/settings.js'
 import { REPOSITORY } from '../../services/update.js'
@@ -19,12 +20,36 @@ type PageState =
   | { status: 'ready'; chat: Session }
   | { status: 'error'; key: TranslationKey }
 
+// 支持 intent 的浏览器自行回退。自定义协议仅在页面仍可见时尝试打开网页版。
+const scheduleWebImport = (url: string) => {
+  const cancel = () => {
+    window.clearTimeout(timer)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    window.removeEventListener('pagehide', cancel)
+  }
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      cancel()
+    }
+  }
+  const timer = window.setTimeout(() => {
+    cancel()
+    if (!document.hidden) {
+      window.location.assign(url)
+    }
+  }, 1800)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('pagehide', cancel)
+}
+
 /** 用应用内的消息列表阅读共享快照，导入由访问者确认。 */
 export const SharedChatPage = ({ origin, code }: { origin: string; code: string }) => {
   const t = useTranslate()
   const locale = useSettings((state) => state.locale)
   const [state, setState] = useState<PageState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const webImport = `/?share=${code}`
+  const nativeImport = getNativeImportLink(origin, code, navigator)
   const title =
     state.status === 'ready'
       ? state.chat.title.trim() || t('untitledChat')
@@ -97,9 +122,20 @@ export const SharedChatPage = ({ origin, code }: { origin: string; code: string 
         {state.status === 'ready' ? (
           <a
             className={clsx(buttonStyles.button, buttonStyles.outlined, buttonStyles.m)}
-            href={`/?share=${code}`}
+            href={nativeImport?.href ?? webImport}
+            onClick={
+              nativeImport?.useTimedFallback ? () => scheduleWebImport(webImport) : undefined
+            }
           >
             {t('sharedChatImportAction')}
+          </a>
+        ) : null}
+        {state.status === 'ready' && nativeImport ? (
+          <a
+            className={clsx(buttonStyles.button, buttonStyles.outlined, buttonStyles.m)}
+            href={webImport}
+          >
+            {t('sharedChatWebImportAction')}
           </a>
         ) : null}
         <a

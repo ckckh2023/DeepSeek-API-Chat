@@ -2,6 +2,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileS
 import { join } from 'node:path'
 
 const androidManifest = 'android/app/src/main/AndroidManifest.xml'
+const { appId } = JSON.parse(readFileSync('capacitor.config.json', 'utf8'))
 // RECORD_AUDIO：麦克风录音；MODIFY_AUDIO_SETTINGS：Capacitor 处理 WebView 的
 // AUDIO_CAPTURE 权限请求时会一并申请，缺了它 request.grant 永远不会发生，
 // getUserMedia 会一直报 NotAllowedError（即使系统设置里已允许麦克风）。
@@ -20,6 +21,19 @@ if (existsSync(androidManifest)) {
       /(\s*)<application/,
       (_match, whitespace) => `${whitespace}<uses-permission android:name="${permission}" />${whitespace}<application`
     )
+  }
+  if (!source.includes(`android:scheme="${appId}"`)) {
+    const mainActivity = /<activity\b[^>]*\bandroid:name="(?:[^"]*\.)?MainActivity"[^>]*>/
+    if (!mainActivity.test(source)) {
+      throw new Error('AndroidManifest.xml: MainActivity not found')
+    }
+    source = source.replace(mainActivity, (activity) => `${activity}
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${appId}" android:host="import" android:pathPrefix="/" />
+            </intent-filter>`)
   }
   writeFileSync(androidManifest, source)
 }

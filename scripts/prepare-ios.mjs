@@ -19,6 +19,7 @@ const insertPlistLines = (plist, lines) => {
 if (existsSync(plistPath)) {
   let plist = readFileSync(plistPath, 'utf8')
   const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const { appId } = JSON.parse(readFileSync('capacitor.config.json', 'utf8'))
 
   const parts = String(version)
     .split('.')
@@ -53,6 +54,25 @@ if (existsSync(plistPath)) {
       `<key>${cameraKey}</key>`,
       '<string>用于拍照并作为附件发送</string>',
     ])
+  }
+
+  if (!plist.includes(`<string>${appId}</string>`)) {
+    const urlType = [
+      '\t<dict>',
+      '\t\t<key>CFBundleURLName</key>',
+      `\t\t<string>${appId}.share</string>`,
+      '\t\t<key>CFBundleURLSchemes</key>',
+      '\t\t<array>',
+      `\t\t\t<string>${appId}</string>`,
+      '\t\t</array>',
+      '\t</dict>',
+    ]
+    const urlTypes = /(<key>CFBundleURLTypes<\/key>\s*)([\t ]*)<array>/
+    plist = urlTypes.test(plist)
+      ? plist.replace(urlTypes, (match, _key, indent) =>
+          `${match}\n${urlType.map((line) => `${indent}${line}`).join('\n')}`
+        )
+      : insertPlistLines(plist, ['<key>CFBundleURLTypes</key>', '<array>', ...urlType, '</array>'])
   }
 
   // 导出 ZIP 直接写应用 Documents，并让它在「文件」App →「我的 iPhone」→ 本应用 里可见。

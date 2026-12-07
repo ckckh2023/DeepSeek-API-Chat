@@ -1,0 +1,7 @@
+{
+  "identifier": "share-import",
+  "description": "Read share import links delivered to the desktop application",
+  "platforms": ["linux", "windows"],
+  "windows": ["main"],
+  "permissions": ["deep-link:allow-get-current"]
+}

@@ -13,6 +13,7 @@ import { importSharedSession } from '../../services/chat/store.js'
 import { Button } from '../base/Button.js'
 import { IconUploadOutline14 } from '../base/icons.js'
 import { Modal } from '../base/Modal.js'
+import type { ShareImportRequest } from './settingsDialogState.js'
 import { showToast } from '../base/toastState.js'
 import { usePresence } from '../base/usePresence.js'
 import type { HistoryImportProgress } from './historyImportState.js'
@@ -24,7 +25,7 @@ type Status = (TranslationMessage & { error?: boolean; reason?: TranslationKey }
 
 type ImportDialogProps = {
   open: boolean
-  initialShareLink: string
+  shareImport: ShareImportRequest | null
   onClose: () => void
   disabled: boolean
   archiveBusy: boolean
@@ -38,7 +39,7 @@ type ImportDialogProps = {
  */
 export const ImportDialog = ({
   open,
-  initialShareLink,
+  shareImport,
   onClose,
   disabled,
   archiveBusy,
@@ -51,9 +52,18 @@ export const ImportDialog = ({
   const inputRef = useRef<HTMLInputElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
-  const [shareInput, setShareInput] = useState(initialShareLink)
+  const [shareInput, setShareInput] = useState(shareImport?.link ?? '')
   const [shareBusy, setShareBusy] = useState(false)
   const [shareError, setShareError] = useState<TranslationKey | null>(null)
+  const shareImportRef = useRef(shareImport)
+  shareImportRef.current = shareImport
+
+  useEffect(() => {
+    if (shareImport) {
+      setShareInput(shareImport.link)
+      setShareError(null)
+    }
+  }, [shareImport])
 
   useEffect(() => {
     if (!mounted) {
@@ -101,11 +111,15 @@ export const ImportDialog = ({
     try {
       const session = await importSharedChat(value)
       await importSharedSession(session)
-      setShareInput('')
-      onClose()
+      if (shareImportRef.current === shareImport) {
+        setShareInput('')
+        onClose()
+      }
       showToast({ key: 'shareImportDone' })
     } catch (error) {
-      setShareError(error instanceof ShareError ? error.key : 'shareImportFailed')
+      if (shareImportRef.current === shareImport) {
+        setShareError(error instanceof ShareError ? error.key : 'shareImportFailed')
+      }
     } finally {
       setShareBusy(false)
     }

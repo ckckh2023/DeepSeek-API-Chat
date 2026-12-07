@@ -9,7 +9,7 @@ import {
   usePreventPageScroll,
   usePreventZoom,
 } from './viewport.js'
-import { isCapacitor, isWebApp } from './platform.js'
+import { isCapacitor, isTauri, isWebApp } from './platform.js'
 import { setupSystemBars } from './systemBars.js'
 import { setupNativeDocuments } from './nativeDocuments.js'
 import { setupUpdateCheck } from '../services/update.js'
@@ -21,6 +21,7 @@ import {
   useChatStore,
 } from '../services/chat/store.js'
 import { isShareCode } from '../services/chat/share/snapshotSchema.js'
+import { isDesktopImportPlatform, listenForNativeShareImport } from '../services/chat/share/nativeLink.js'
 import { formatSnapshotLink } from '../services/chat/share/url.js'
 import { SearchPanel } from '../components/search/SearchPanel.js'
 import { HistorySearch } from '../components/search/HistorySearch.js'
@@ -127,6 +128,12 @@ export const App = () => {
 
   useEffect(() => {
     void initChat()
+    if (isCapacitor()) {
+      return listenForNativeShareImport('capacitor', openShareImport, ensureApiKey)
+    }
+    if (isTauri() && isDesktopImportPlatform(navigator)) {
+      return listenForNativeShareImport('tauri', openShareImport, ensureApiKey)
+    }
     const shareCode = isWebApp() ? new URLSearchParams(window.location.search).get('share') : null
     if (shareCode && isShareCode(shareCode)) {
       openShareImport(formatSnapshotLink(shareCode))
@@ -134,6 +141,7 @@ export const App = () => {
     }
     // 首次打开先在设置里输入 API Key
     ensureApiKey()
+    return undefined
   }, [])
 
   return (

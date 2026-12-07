@@ -331,6 +331,7 @@ export const en = {
   shareImportFailed: 'Import failed. Please try again.',
   sharedChatPageTitle: 'Shared chat',
   sharedChatImportAction: 'Import chat',
+  sharedChatWebImportAction: 'Import on web',
   sharedChatDownloadApp: 'Download app',
   sharedChatLoading: 'Loading shared chat…',
   sharePublishTitle: 'Share chat',

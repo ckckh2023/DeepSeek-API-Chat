@@ -57,6 +57,8 @@ curl --noproxy 127.0.0.1 -sS "http://127.0.0.1:8788/shares/$code"
 
 桌面、移动端和独立部署的静态网页使用 [share.btir.online](https://share.btir.online)。本地 Pages 与本项目的 Pages 预览使用同源接口，本地模拟环境生成的分享码只能在该环境中导入。
 
+打开正式域名的分享页，点「导入对话」可唤起新版 Android、iOS、Windows 或 Linux 应用并预填链接。浏览器无法唤起时也可点「在网页导入」。本地和 Pages 预览链接走网页导入。
+
 类型检查用 `pnpm --dir pages type`。
 
 ## 服务,域名以及数据库迁移

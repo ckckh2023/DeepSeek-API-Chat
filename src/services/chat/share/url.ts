@@ -1,7 +1,7 @@
 import { isWebApp } from '../../../app/platform.js'
 import { isShareCode } from './snapshotSchema.js'
 
-const SHARE_ORIGIN = 'https://share.btir.online'
+export const SHARE_ORIGIN = 'https://share.btir.online'
 const PAGES_HOST = 'deepseek-api-chat-8ln.pages.dev'
 
 // 本地 Pages 和预览部署生成的链接指回各自的环境。

@@ -319,6 +319,7 @@ export const zh = {
   shareImportFailed: '导入失败，请重试',
   sharedChatPageTitle: '分享对话',
   sharedChatImportAction: '导入对话',
+  sharedChatWebImportAction: '在网页导入',
   sharedChatDownloadApp: '下载应用',
   sharedChatLoading: '正在读取分享对话…',
   sharePublishTitle: '分享对话',

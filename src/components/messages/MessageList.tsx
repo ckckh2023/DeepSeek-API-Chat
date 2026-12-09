@@ -59,7 +59,11 @@ export const MessageList = ({
   const loadingOlderRef = useRef(false)
   const loadTimerRef = useRef<number | null>(null)
   // 会话打开时间：早于它加载的历史消息回看时思考内容一律折叠；之后新生成的消息按三档展示。
-  const openedAtRef = useRef(Date.now())
+  // 从欢迎页发第一条时，会话在发送过程中才创建、消息随后生成，列表挂载会晚于首条消息，
+  // 此时若用 Date.now() 会把首条误判成历史；用会话创建时间兜底，首条仍按当前对话处理。
+  const openedAtRef = useRef(
+    streaming && session.messages.length <= 2 ? session.createdAt : Date.now()
+  )
 
   const messages = getVisibleMessages(session)
   const [startIndex, setStartIndex] = useState(() =>

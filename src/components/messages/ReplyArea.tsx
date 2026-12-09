@@ -89,13 +89,17 @@ export const ReplyArea = memo(function ReplyArea({
   const autoOpen =
     live && thinkingCollapse !== 'full' && (thinkingActive || !autoCollapseThinking)
   const open = manualOpen ?? autoOpen
-  // 手动点开、或「不折叠」档已完整展开时，内容不受限高。
+  // 手动点开一律完整展示；未手动时：不折叠档始终完整，部分折叠档仅在思考结束且
+  // 未开启「自动折叠思考内容」时完整展开（思考中仍限高）。
   const fullOpen =
     manualOpen === true ||
     (manualOpen === null &&
       live &&
-      thinkingCollapse === 'none' &&
-      (thinkingActive || !autoCollapseThinking))
+      (thinkingCollapse === 'none'
+        ? thinkingActive || !autoCollapseThinking
+        : thinkingCollapse === 'partial'
+          ? !thinkingActive && !autoCollapseThinking
+          : false))
   const titleActive = streaming && !hasResponse
   useTicker(titleActive, 1000)
   if (view.steps.length === 0 && !(message.thinking && streaming)) {

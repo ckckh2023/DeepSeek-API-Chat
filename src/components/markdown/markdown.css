@@ -389,3 +389,15 @@
   color: var(--dsw-alias-label-secondary);
   font-size: 0.875rem;
 }
+/* 原生 App 默认禁止选择时，消息正文（含思考内容）与代码内容仍可复制；
+   代码块顶部语言名 / 按钮等固定控件保持不可选中。 */
+html[data-capacitor] .ds-markdown {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: auto;
+}
+
+html[data-capacitor] .md-code-block-banner {
+  -webkit-user-select: none;
+  user-select: none;
+}

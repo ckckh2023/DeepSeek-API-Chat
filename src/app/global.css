@@ -93,3 +93,18 @@ body.change-theme *::after {
     transition-duration: 0.01ms !important;
   }
 }
+/* 原生 App（安卓 / iOS）：默认禁止界面文本选择，避免双击 / 长按误触弹出系统复制手柄。
+   仅输入框与可编辑区域放行；消息正文与代码块的放行见 markdown.css。 */
+html[data-capacitor] body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html[data-capacitor] input,
+html[data-capacitor] textarea,
+html[data-capacitor] [contenteditable]:not([contenteditable='false']) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: auto;
+}

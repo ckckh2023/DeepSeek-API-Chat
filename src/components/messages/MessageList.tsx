@@ -58,6 +58,8 @@ export const MessageList = ({
   const loadAnchorRef = useRef<number | null>(null)
   const loadingOlderRef = useRef(false)
   const loadTimerRef = useRef<number | null>(null)
+  // 会话打开时间：早于它加载的历史消息回看时思考内容一律折叠；之后新生成的消息按三档展示。
+  const openedAtRef = useRef(Date.now())
 
   const messages = getVisibleMessages(session)
   const [startIndex, setStartIndex] = useState(() =>
@@ -285,7 +287,7 @@ export const MessageList = ({
                   busy={streaming}
                   versions={versions.get(message.id) ?? EMPTY_VERSIONS}
                   onSelectVersion={selectVersion}
-
+                  openedAt={openedAtRef.current}
                 />
               )
             })}

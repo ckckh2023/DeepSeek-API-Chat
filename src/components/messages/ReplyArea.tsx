@@ -59,11 +59,14 @@ export const ReplyArea = memo(function ReplyArea({
   view,
   streaming,
   hasResponse,
+  isHistory,
 }: {
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
   hasResponse: boolean
+  /** 会话加载时就存在的历史消息，回看时思考内容一律折叠 */
+  isHistory: boolean
 }) {
   useTranslate()
   const thinkingCollapse = useSettings((state) => state.thinkingCollapse)
@@ -77,17 +80,20 @@ export const ReplyArea = memo(function ReplyArea({
         step.blocks.at(-1)?.startedAt !== undefined &&
         step.blocks.at(-1)?.endedAt === undefined
     )
-  // 思考中按设置展示：完全折叠只留标题；部分折叠限高滚动；不折叠完整展示。
-  // 用户点过标题后以手动状态为准；否则按「自动折叠思考内容」决定思考结束是否收起。
+  // 三档只影响「当前对话」中思考进行时的展示；重新打开回看的历史消息一律折叠。
+  // 「自动折叠思考内容」只控制当前对话思考结束后是否立即收起，不影响历史回看。
+  // 用户点过标题后以手动状态为准，手动展开一律完整展示。
   const [manualOpen, setManualOpen] = useState<boolean | null>(null)
   useEffect(() => setManualOpen(null), [thinkingCollapse])
+  const live = !isHistory
   const autoOpen =
-    thinkingCollapse !== 'full' && (thinkingActive || !autoCollapseThinking)
+    live && thinkingCollapse !== 'full' && (thinkingActive || !autoCollapseThinking)
   const open = manualOpen ?? autoOpen
   // 手动点开、或「不折叠」档已完整展开时，内容不受限高。
   const fullOpen =
     manualOpen === true ||
     (manualOpen === null &&
+      live &&
       thinkingCollapse === 'none' &&
       (thinkingActive || !autoCollapseThinking))
   const titleActive = streaming && !hasResponse

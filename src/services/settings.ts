@@ -23,7 +23,7 @@ export type PluginSettings = Record<
   { enabled: boolean; config?: Record<string, unknown> }
 >
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、隐藏朗读按钮、隐藏语音输入按钮、显示消息时间戳、侧边栏收起状态、插件状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、自动朗读、深度思考与强度、智能搜索开关、思考折叠、对话字号、Enter 键行为、自动折叠思考内容、隐藏朗读按钮、隐藏语音输入按钮、显示对话消息时间戳、侧边栏收起状态、插件状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
@@ -36,6 +36,8 @@ type Settings = {
   thinkingCollapse: ThinkingCollapse
   chatFontSize: ChatFontSize
   enterBehavior: EnterBehavior
+  /** 思考结束后是否自动折叠思考内容；默认关＝思考结束保持展开 */
+  autoCollapseThinking: boolean
   hideReadAloud: boolean
   hideVoiceInput: boolean
   showMessageTimestamp: boolean
@@ -58,6 +60,7 @@ const KEYS = {
   thinkingCollapse: 'deepseek-api-chat:thinking-collapse',
   chatFontSize: 'deepseek-api-chat:chat-font-size',
   enterBehavior: 'deepseek-api-chat:enter-behavior',
+  autoCollapseThinking: 'deepseek-api-chat:auto-collapse-thinking',
   hideReadAloud: 'deepseek-api-chat:hide-read-aloud',
   hideVoiceInput: 'deepseek-api-chat:hide-voice-input',
   showMessageTimestamp: 'deepseek-api-chat:show-message-timestamp',
@@ -189,6 +192,7 @@ export const useSettings = create<Settings>(() => ({
   thinkingCollapse: initialThinkingCollapse(),
   chatFontSize: initialChatFontSize(),
   enterBehavior: initialEnterBehavior(),
+  autoCollapseThinking: read(KEYS.autoCollapseThinking) === 'true',
   hideReadAloud: read(KEYS.hideReadAloud) === 'true',
   hideVoiceInput: read(KEYS.hideVoiceInput) === 'true',
   showMessageTimestamp: read(KEYS.showMessageTimestamp) === 'true',
@@ -256,6 +260,11 @@ export const setChatFontSize = (chatFontSize: ChatFontSize) => {
 export const setEnterBehavior = (enterBehavior: EnterBehavior) => {
   write(KEYS.enterBehavior, enterBehavior)
   useSettings.setState({ enterBehavior })
+}
+
+export const setAutoCollapseThinking = (autoCollapseThinking: boolean) => {
+  write(KEYS.autoCollapseThinking, String(autoCollapseThinking))
+  useSettings.setState({ autoCollapseThinking })
 }
 
 export const setHideReadAloud = (hideReadAloud: boolean) => {

@@ -143,9 +143,10 @@ export const en = {
   settingsPersonalization: 'Personalization',
   settingsPersonalizationEdit: 'Edit',
   settingsEnterNewline: 'Enter inserts a new line',
+  settingsAutoCollapseThinking: 'Auto-collapse thinking content',
   settingsHideReadAloud: 'Hide read-aloud button',
   settingsHideVoiceInput: 'Hide voice input button',
-  settingsShowMessageTimestamp: 'Show message timestamps',
+  settingsShowMessageTimestamp: 'Show conversation message timestamps',
   settingsShowSessionMenuButton: 'Show conversation list menu button',
 
   settingDialogAsideGeneralOptionLabel: 'General',

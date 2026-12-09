@@ -33,6 +33,7 @@ import { useChatStore, switchDataSpace } from '../../services/chat/store.js'
 import { useHiddenHistory, type HiddenHistoryMode } from '../../services/hiddenHistory.js'
 import { useBackupQueue } from '../../services/backupQueue.js'
 import {
+  setAutoCollapseThinking,
   setChatFontSize,
   setEnterBehavior,
   setHideReadAloud,
@@ -431,7 +432,7 @@ const ChatFontSizeSetting = () => {
   )
 }
 
-/** 个性化设置：Enter 键换行、隐藏语音朗读/隐藏语音输入，弹窗内统一用开关即时生效。 */
+/** 个性化设置：Enter 键换行、自动折叠思考内容、隐藏语音朗读/隐藏语音输入，弹窗内统一用开关即时生效。 */
 const PersonalizationSetting = () => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -456,7 +457,7 @@ const PersonalizationSetting = () => {
   )
 }
 
-/** Enter 键换行沿用原来的 send/newline 存储值，旧设置直接兼容；另两个开关只控制按钮显隐。 */
+/** Enter 键换行沿用原来的 send/newline 存储值，旧设置直接兼容；其余开关只控制按钮显隐与思考内容行为。 */
 const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const t = useTranslate()
   const { mounted, visible } = usePresence(open)
@@ -466,6 +467,7 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
   const hideReadAloud = useSettings((state) => state.hideReadAloud)
   const hideVoiceInput = useSettings((state) => state.hideVoiceInput)
   const showMessageTimestamp = useSettings((state) => state.showMessageTimestamp)
+  const autoCollapseThinking = useSettings((state) => state.autoCollapseThinking)
   const isMobile = useIsMobile()
   const showSessionMenuButton = useSettings((state) => state.showSessionMenuButton)
   useEffect(() => {
@@ -500,6 +502,17 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
             aria-label={t('settingsEnterNewline')}
             checked={enterNewline}
             onChange={(checked) => setEnterBehavior(checked ? 'newline' : 'send')}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsAutoCollapseThinking')}
+        status={null}
+        action={
+          <Switch
+            aria-label={t('settingsAutoCollapseThinking')}
+            checked={autoCollapseThinking}
+            onChange={setAutoCollapseThinking}
           />
         }
       />

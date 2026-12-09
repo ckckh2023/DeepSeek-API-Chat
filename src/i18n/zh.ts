@@ -138,9 +138,10 @@ export const zh = {
   settingsPersonalization: '个性化设置',
   settingsPersonalizationEdit: '修改',
   settingsEnterNewline: 'Enter 键换行',
+  settingsAutoCollapseThinking: '自动折叠思考内容',
   settingsHideReadAloud: '隐藏语音朗读按钮',
   settingsHideVoiceInput: '隐藏语音输入按钮',
-  settingsShowMessageTimestamp: '显示消息时间戳',
+  settingsShowMessageTimestamp: '显示对话消息时间戳',
   settingsShowSessionMenuButton: '显示对话列表三点菜单按钮',
 
   settingDialogAsideGeneralOptionLabel: '通用设置',

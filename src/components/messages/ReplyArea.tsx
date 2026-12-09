@@ -59,25 +59,37 @@ export const ReplyArea = memo(function ReplyArea({
   view,
   streaming,
   hasResponse,
-  isHistory,
 }: {
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
   hasResponse: boolean
-  /** 会话加载时就存在的消息，思考内容默认收起 */
-  isHistory: boolean
 }) {
   useTranslate()
   const thinkingCollapse = useSettings((state) => state.thinkingCollapse)
-  // 用户点过标题后以手动状态为准。完全折叠始终收起；部分折叠只展开正在生成或本次打开后
-  // 新产生的回复，历史回复默认收起；不折叠始终展开。
+  const autoCollapseThinking = useSettings((state) => state.autoCollapseThinking)
+  // 思考进行中：仍在流式，且最后一个思考块尚未结束。
+  const thinkingActive =
+    streaming &&
+    view.steps.some(
+      (step) =>
+        step.type === 'thinking' &&
+        step.blocks.at(-1)?.startedAt !== undefined &&
+        step.blocks.at(-1)?.endedAt === undefined
+    )
+  // 思考中按设置展示：完全折叠只留标题；部分折叠限高滚动；不折叠完整展示。
+  // 用户点过标题后以手动状态为准；否则按「自动折叠思考内容」决定思考结束是否收起。
   const [manualOpen, setManualOpen] = useState<boolean | null>(null)
-  const open =
-    manualOpen ??
-    (thinkingCollapse === 'none' ||
-      (thinkingCollapse === 'partial' && (streaming || !isHistory)))
   useEffect(() => setManualOpen(null), [thinkingCollapse])
+  const autoOpen =
+    thinkingCollapse !== 'full' && (thinkingActive || !autoCollapseThinking)
+  const open = manualOpen ?? autoOpen
+  // 手动点开、或「不折叠」档已完整展开时，内容不受限高。
+  const fullOpen =
+    manualOpen === true ||
+    (manualOpen === null &&
+      thinkingCollapse === 'none' &&
+      (thinkingActive || !autoCollapseThinking))
   const titleActive = streaming && !hasResponse
   useTicker(titleActive, 1000)
   if (view.steps.length === 0 && !(message.thinking && streaming)) {
@@ -98,6 +110,7 @@ export const ReplyArea = memo(function ReplyArea({
           streaming={streaming}
           isLast={index === view.steps.length - 1}
           thinkingCollapse={thinkingCollapse}
+          fullOpen={fullOpen}
         />
       ))}
     </div>
@@ -105,7 +118,7 @@ export const ReplyArea = memo(function ReplyArea({
   return (
     <div className={styles.area}>
       {title ? (
-        <div className={styles.title} onClick={() => setManualOpen(!open)}>
+        <div className={styles.title} onClick={() => setManualOpen(!fullOpen)}>
           <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
             <IconThinkOutline16 />
           </span>
@@ -185,6 +198,7 @@ const StepItem = ({
   streaming,
   isLast,
   thinkingCollapse,
+  fullOpen,
 }: {
   step: Step
   message: AssistantMessage
@@ -192,6 +206,7 @@ const StepItem = ({
   streaming: boolean
   isLast: boolean
   thinkingCollapse: ThinkingCollapse
+  fullOpen: boolean
 }) => {
   switch (step.type) {
     case 'thinking':
@@ -202,6 +217,7 @@ const StepItem = ({
           streaming={streaming}
           isLast={isLast}
           thinkingCollapse={thinkingCollapse}
+          fullOpen={fullOpen}
         />
       )
     case 'text':
@@ -254,19 +270,21 @@ const ThinkingRow = ({
   streaming,
   isLast,
   thinkingCollapse,
+  fullOpen,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   message: AssistantMessage
   streaming: boolean
   isLast: boolean
   thinkingCollapse: ThinkingCollapse
+  fullOpen: boolean
 }) => {
   const lastBlock = step.blocks.at(-1)
   const thinking = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
   const text = step.blocks.map((block) => block.thinking).join('')
   return (
     <ContentItem isLast={isLast} active={thinking}>
-      <ThinkingViewport mode={thinkingCollapse} active={thinking} text={text}>
+      <ThinkingViewport mode={thinkingCollapse} fullOpen={fullOpen} active={thinking} text={text}>
         <Markdown
           content={text}
           loading={thinking}
@@ -280,22 +298,26 @@ const ThinkingRow = ({
 
 const ThinkingViewport = ({
   mode,
+  fullOpen,
   active,
   text,
   children,
 }: {
   mode: ThinkingCollapse
+  fullOpen: boolean
   active: boolean
   text: string
   children: ReactNode
 }) => {
   const viewportRef = useRef<HTMLDivElement>(null)
+  // 部分折叠且未被手动完全展开时，内容限制在固定高度窗口内滚动。
+  const limited = mode === 'partial' && !fullOpen
   const [scrollable, setScrollable] = useState(false)
   // 只有内容真的超过限高才变成独立滚动区；短内容保留普通布局，
   // 否则 overflow + overscroll-contain 会吃掉滚动链，让页面滑不动。
   // 用 layout effect 在绘制前量好，长内容不会先溢出显示一帧
   useLayoutEffect(() => {
-    if (mode !== 'partial') {
+    if (!limited) {
       setScrollable(false)
       return
     }
@@ -311,10 +333,10 @@ const ThinkingViewport = ({
       observer.observe(child)
     }
     return () => observer.disconnect()
-  }, [mode, text])
+  }, [limited, text])
 
   useEffect(() => {
-    if (mode !== 'partial' || !active) {
+    if (!limited || !active) {
       return
     }
     // Markdown 渲染有节流，等两帧再滚，确保拿到最新内容高度。
@@ -331,8 +353,8 @@ const ThinkingViewport = ({
       cancelAnimationFrame(outer)
       cancelAnimationFrame(inner)
     }
-  }, [mode, active, text])
-  if (mode !== 'partial') {
+  }, [limited, active, text])
+  if (!limited) {
     return <>{children}</>
   }
   return (

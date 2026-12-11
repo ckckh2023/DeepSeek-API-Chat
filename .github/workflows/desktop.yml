@@ -58,9 +58,12 @@ jobs:
           args: ${{ matrix.platform == 'windows-latest' && '--bundles nsis' || '--bundles deb,rpm' }}
 
 
+      # 产物命名对齐本地发布包格式，版本号取 package.json 前三段
       - name: Collect installers
         shell: bash
         run: |
+          set -euo pipefail
+          VER="$(node -p "require('./package.json').version.split('.').slice(0,3).join('.')")"
           mkdir -p artifacts
           shopt -s nullglob
           for file in \
@@ -68,7 +71,12 @@ jobs:
             src-tauri/target/release/bundle/rpm/*.rpm \
             src-tauri/target/release/bundle/nsis/*.exe \
             src-tauri/target/release/bundle/msi/*.msi; do
-            cp "$file" artifacts/
+            case "$file" in
+              *.deb) cp "$file" "artifacts/DeepSeek API Chat_v${VER}_amd64.deb" ;;
+              *.rpm) cp "$file" "artifacts/DeepSeek API Chat_v${VER}.x86_64.rpm" ;;
+              *.exe) cp "$file" "artifacts/DeepSeek API Chat_v${VER}_x64-setup.exe" ;;
+              *.msi) cp "$file" "artifacts/DeepSeek API Chat_v${VER}_x64-setup.msi" ;;
+            esac
           done
           ls -l artifacts
 

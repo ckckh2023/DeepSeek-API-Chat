@@ -79,8 +79,11 @@ jobs:
           fi
           mkdir -p dist-ios/Payload
           cp -R "$APP" dist-ios/Payload/
+          # 产物命名对齐本地发布包格式：DeepSeek API Chat_v{版本}_unsigned.ipa
+          # 版本号取 package.json 前三段（与 prepare-ios.mjs 的 shortVersion 同源）
+          VER="$(node -p "require('./package.json').version.split('.').slice(0,3).join('.')")"
           cd dist-ios
-          zip -qry deepseek-api-chat-unsigned.ipa Payload
+          zip -qry "DeepSeek API Chat_v${VER}_unsigned.ipa" Payload
           ls -l
 
       - name: Upload ipa

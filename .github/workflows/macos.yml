@@ -47,13 +47,16 @@ jobs:
         with:
           args: --target universal-apple-darwin --bundles dmg
 
+      # 产物命名对齐本地发布包格式：DeepSeek API Chat_v{版本}_universal.dmg
       - name: Collect dmg
         shell: bash
         run: |
+          set -euo pipefail
+          VER="$(node -p "require('./package.json').version.split('.').slice(0,3).join('.')")"
           mkdir -p artifacts
           shopt -s nullglob
           for file in src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg; do
-            cp "$file" artifacts/
+            cp "$file" "artifacts/DeepSeek API Chat_v${VER}_universal.dmg"
           done
           ls -l artifacts
 

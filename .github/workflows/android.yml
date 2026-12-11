@@ -68,11 +68,24 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug assembleRelease --no-daemon
 
+      # 产物命名对齐本地发布包格式：DeepSeek API Chat_v{版本}_armv8a-{release|debug}.apk
+      # 版本号取 package.json 前三段（与 prepare-native.mjs 的 versionName 同源）
+      - name: Collect APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="$(node -p "require('./package.json').version.split('.').slice(0,3).join('.')")"
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/DeepSeek API Chat_v${VER}_armv8a-debug.apk"
+          REL_APK="$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)"
+          test -n "$REL_APK"
+          cp "$REL_APK" "artifacts/DeepSeek API Chat_v${VER}_armv8a-release.apk"
+          ls -l artifacts
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/*.apk
+          path: artifacts/
+          if-no-files-found: error
           retention-days: 14

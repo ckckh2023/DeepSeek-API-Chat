@@ -12,6 +12,7 @@ build/
 !.env.example
 tmp/
 .codeartsdoer/
+.arts/
 .security
 /src-tauri/target/
 /src-tauri/gen/

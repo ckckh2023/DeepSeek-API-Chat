@@ -1,5 +1,5 @@
 import { getVisibleMessages } from './branches.js'
-import { loadAllSessions, loadSession, reportStorageError } from './db.js'
+import { loadSession, reportStorageError } from './db.js'
 import { initChat, useChatStore } from './store.js'
 import type { AssistantMessage, Message, Session } from './types.js'
 
@@ -117,15 +117,24 @@ export const ensureSearchIndex = (): Promise<void> => {
         return
       }
       if (!initialized) {
-        const known = new Set(useChatStore.getState().sessions.map((session) => session.id))
-        const sessions = await loadAllSessions()
-        if (epoch !== indexEpoch) {
-          return
-        }
-        for (const session of sessions) {
-          // 读取期间被删除的会话不再进入索引
-          if (known.has(session.id)) {
-            index.set(session.id, buildEntry(session))
+        // 按摘要列表分批读取正文，读完一批即可释放原始会话对象；
+        // 不能 getAll 一次性读全库，移动端 WebView 会因内存尖峰直接崩溃
+        const summaries = useChatStore.getState().sessions
+        for (let start = 0; start < summaries.length; start += LOAD_CHUNK) {
+          await Promise.all(
+            summaries.slice(start, start + LOAD_CHUNK).map(async (summary) => {
+              const cache = useChatStore.getState().sessionCache
+              const session = Object.hasOwn(cache, summary.id)
+                ? cache[summary.id]
+                : await loadSession(summary.id)
+              // 读取期间被删除的会话不再进入索引
+              if (session && epoch === indexEpoch) {
+                index.set(session.id, buildEntry(session))
+              }
+            })
+          )
+          if (epoch !== indexEpoch) {
+            return
           }
         }
         initialized = true

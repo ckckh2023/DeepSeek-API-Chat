@@ -570,10 +570,9 @@ export const appendHistory = async (
     }
     // 覆盖的会话要丢弃旧缓存，新增/覆盖的摘要并入列表，其余保持不变。
     const incoming = new Set(summaries.map((summary) => summary.id))
-    const nextCache = { ...get().sessionCache }
-    for (const id of incoming) {
-      delete nextCache[id]
-    }
+    const nextCache = Object.fromEntries(
+      Object.entries(get().sessionCache).filter(([id]) => !incoming.has(id))
+    )
     set((state) => ({
       sessions: sortSessions([
         ...summaries,

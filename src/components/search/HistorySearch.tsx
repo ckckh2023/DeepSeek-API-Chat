@@ -16,6 +16,9 @@ import styles from './HistorySearch.module.css'
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** 全量扫描索引有开销，输入停顿这段时间才执行搜索，连续按键合并为一次 */
+const SEARCH_DEBOUNCE_MS = 200
+
 /** 会话搜索：桌面居中浮层，手机全屏；标题与当前可见消息正文一起搜 */
 export const HistorySearch = () => {
   const t = useTranslate()
@@ -57,11 +60,19 @@ export const HistorySearch = () => {
     }
   }, [open])
 
+  // 空查询直接清空（零开销），有关键词时停顿 SEARCH_DEBOUNCE_MS 才全量扫描索引
   useEffect(() => {
     if (!ready) {
       return
     }
-    setHits(query.trim() ? searchConversations(query) : [])
+    if (!query.trim()) {
+      setHits([])
+      return
+    }
+    const timer = setTimeout(() => {
+      setHits(searchConversations(query))
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
   }, [ready, query])
 
   useEffect(() => {

@@ -225,8 +225,8 @@ export const zh = {
   updateNotFoundHint: '可能是网络不好，也可能是没有更新，你可以自己手动看看呢',
   updateCurrentVersion: '当前版本 {version}',
   updateManualDownload: '手动下载',
-  updateChannelGithub: 'GitHub Release',
-  updateChannelGitee: 'Gitee Release',
+  updateChannelGithub: 'GitHub',
+  updateChannelGitee: 'Gitee',
   updateChannelBaidu: '百度网盘',
 
   updateChannelQuark: '夸克网盘',

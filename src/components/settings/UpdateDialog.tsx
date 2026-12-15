@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import clsx from 'clsx'
 import { pushBackHandler } from '../../app/backStack.js'
 import { openExternal } from '../../app/systemBars.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
@@ -25,6 +26,9 @@ const CHANNELS: { label: TranslationKey; url: string }[] = [
 
   { label: 'updateChannelQuark', url: QUARK_PAN_URL },
 ]
+
+/** DSAC 问题反馈与交流群；关于我们与高级模式提示共用同一入口 */
+export const FEEDBACK_GROUP_URL = 'https://qm.qq.com/q/qumn09jZjU'
 
 type UpdateDialogProps = {
   open: boolean
@@ -133,7 +137,7 @@ export const UpdateDialog = ({
           {CHANNELS.map((channel) => (
             <a
               key={channel.url}
-              className={styles.channel}
+              className={clsx(styles.channel, styles.channelCentered)}
               href={channel.url}
               target="_blank"
               rel="noreferrer"
@@ -147,6 +151,20 @@ export const UpdateDialog = ({
             </a>
           ))}
         </div>
+        <div className={styles.aboutDivider} />
+        <a
+          className={clsx(styles.channel, styles.channelCentered)}
+          href={FEEDBACK_GROUP_URL}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => {
+            event.preventDefault()
+            openExternal(FEEDBACK_GROUP_URL)
+          }}
+        >
+          <span>{t('aboutFeedbackGroup')}</span>
+          <IconRightUpOutline14 />
+        </a>
       </div>
     </Modal>
   )

@@ -13,7 +13,7 @@ import { showToast } from '../base/toastState.js'
 import { usePresence } from '../base/usePresence.js'
 import { IconRightUpOutline14 } from '../base/icons.js'
 import settingsStyles from './Settings.module.css'
-import { UpdateDialog } from './UpdateDialog.js'
+import { FEEDBACK_GROUP_URL, UpdateDialog } from './UpdateDialog.js'
 import styles from './UpdateCheck.module.css'
 
 const ABOUT_LINKS: { label: TranslationKey; url: string }[] = [
@@ -21,7 +21,7 @@ const ABOUT_LINKS: { label: TranslationKey; url: string }[] = [
   { label: 'aboutRepositoryGitee', url: `https://gitee.com/${REPOSITORY}` },
 ]
 
-const FEEDBACK_GROUP_URL = 'https://qm.qq.com/q/qumn09jZjU'
+
 const FEEDBACK_GROUP_NUMBER = '1126089764'
 
 /** 关于我们：应用名称、版本、简介与仓库入口。 */
@@ -68,7 +68,7 @@ const AboutDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) 
           {ABOUT_LINKS.map((link) => (
             <a
               key={link.url}
-              className={styles.channel}
+              className={clsx(styles.channel, styles.channelCentered)}
               href={link.url}
               target="_blank"
               rel="noreferrer"

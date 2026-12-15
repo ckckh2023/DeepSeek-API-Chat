@@ -232,8 +232,8 @@ export const en = {
     'The network may be unstable, or there may be no update yet. You can check the download channels below manually.',
   updateCurrentVersion: 'Current version {version}',
   updateManualDownload: 'Manual download',
-  updateChannelGithub: 'GitHub Release',
-  updateChannelGitee: 'Gitee Release',
+  updateChannelGithub: 'GitHub',
+  updateChannelGitee: 'Gitee',
   updateChannelBaidu: 'Baidu Pan',
 
   updateChannelQuark: 'Quark Pan',

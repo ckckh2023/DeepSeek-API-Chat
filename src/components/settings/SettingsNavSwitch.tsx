@@ -19,8 +19,8 @@ export type SettingsNavItem = {
 
 /** 横向移动超过这个距离才接管拖动，避免误伤点击；小一点起手更轻 */
 const DRAG_THRESHOLD = 2
-/** 甩动速度阈值（px/ms）：手速足够快时才切到相邻分组 */
-const FLING_VELOCITY = 0.6
+/** 甩动速度阈值（px/ms）：手速足够快时才切到相邻分组；与首页模式滑块一致 */
+const FLING_VELOCITY = 0.35
 /** 拖出轨道两端后还能继续跟手的极限余量（px），位移按海绵阻力递减；越小越轻 */
 const RUBBER_LIMIT = 10
 
@@ -55,7 +55,12 @@ const rubberBand = (value: number, min: number, max: number) => {
   return value
 }
 
-const velocityOf = (samples: { x: number; t: number }[]) => {
+/**
+ * 甩动速度（px/ms）：取最近 100ms 窗口的平均速度与末端瞬时速度中绝对值较大者。
+ * 自然甩动末端手指会减速，只看窗口平均会把快甩稀释成慢拖，导致快甩也不换档；
+ * 末端一对样本的瞬时速度能保留快甩峰值。停顿超过窗口后松手只剩一个样本，返回 0。
+ */
+export const velocityOf = (samples: { x: number; t: number }[]) => {
   const now = performance.now()
   const recent = samples.filter((sample) => now - sample.t <= 100)
   if (recent.length < 2) {
@@ -63,7 +68,16 @@ const velocityOf = (samples: { x: number; t: number }[]) => {
   }
   const first = recent[0]
   const last = recent[recent.length - 1]
-  return last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0
+  const average = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0
+  let instantaneous = 0
+  for (let i = recent.length - 1; i > 0; i -= 1) {
+    const dt = recent[i].t - recent[i - 1].t
+    if (dt > 0) {
+      instantaneous = (recent[i].x - recent[i - 1].x) / dt
+      break
+    }
+  }
+  return Math.abs(instantaneous) > Math.abs(average) ? instantaneous : average
 }
 
 /** 位移越过分界的中点就落到对应档 */

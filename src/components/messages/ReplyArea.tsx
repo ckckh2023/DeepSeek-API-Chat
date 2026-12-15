@@ -80,6 +80,9 @@ export const ReplyArea = memo(function ReplyArea({
         step.blocks.at(-1)?.startedAt !== undefined &&
         step.blocks.at(-1)?.endedAt === undefined
     )
+  // 思考完全结束＝整条回答流式结束。边想边搜的搜索/浏览网页等中间态只是思考暂停
+  // （上一个思考块已结束、下一个尚未开始），不能当作思考结束而提前自动折叠。
+  const thinkingFinished = !streaming
   // 三档只影响「当前对话」中思考进行时的展示；重新打开回看的历史消息一律折叠。
   // 「自动折叠思考内容」只控制当前对话思考结束后是否立即收起，不影响历史回看。
   // 用户点过标题后以手动状态为准，手动展开一律完整展示。
@@ -87,16 +90,16 @@ export const ReplyArea = memo(function ReplyArea({
   useEffect(() => setManualOpen(null), [thinkingCollapse])
   const live = !isHistory
   const autoOpen =
-    live && thinkingCollapse !== 'full' && (thinkingActive || !autoCollapseThinking)
+    live && thinkingCollapse !== 'full' && (!thinkingFinished || !autoCollapseThinking)
   const open = manualOpen ?? autoOpen
-  // 手动点开一律完整展示；未手动时：不折叠档始终完整，部分折叠档仅在思考结束且
-  // 未开启「自动折叠思考内容」时完整展开（思考中仍限高）。
+  // 手动点开一律完整展示；未手动时：不折叠档在思考完全结束前始终完整展示，
+  // 部分折叠档仅在当前思考块结束且未开启「自动折叠思考内容」时完整展开（思考中仍限高）。
   const fullOpen =
     manualOpen === true ||
     (manualOpen === null &&
       live &&
       (thinkingCollapse === 'none'
-        ? thinkingActive || !autoCollapseThinking
+        ? !thinkingFinished || !autoCollapseThinking
         : thinkingCollapse === 'partial'
           ? !thinkingActive && !autoCollapseThinking
           : false))

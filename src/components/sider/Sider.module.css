@@ -1,3 +1,13 @@
+/* 左上角品牌标题使用的 Maple Mono SemiBold：本地打包的 ASCII 子集 woff2（约 22KB），
+   不依赖网络字体服务；字体与 SIL OFL 许可位于 assets/fonts */
+@font-face {
+  font-family: 'Maple Mono';
+  src: url('../../../assets/fonts/Maple-Mono-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
 .sider {
   --sider-width: 261px;
   display: flex;
@@ -44,6 +54,7 @@
   min-width: 0;
   padding-left: 4px;
   overflow: hidden;
+  font-family: 'Maple Mono', ui-monospace, monospace;
   font-size: 1.25rem;
   line-height: 22px;
   font-weight: var(--fw-semibold);
@@ -57,8 +68,8 @@
   align-items: center;
   flex-shrink: 0;
   gap: 0;
-  /* 搜索、回缩两个按钮整体再靠右一点 */
-  margin-right: -4px;
+  /* 搜索、回缩两个按钮整体再靠右一点，给等宽字体的品牌标题腾出宽度 */
+  margin-right: -8px;
 }
 
 .newChat {
@@ -411,6 +422,11 @@
 }
 
 .mobile {
+  /* 手机端保持原有按钮间距，不跟随桌面端的右移调整 */
+  .topActions {
+    margin-right: -4px;
+  }
+
   width: 300px;
   max-width: calc(100vw - 48px);
   /* 面板铺满整屏，安全区留白放在面板内部：灰色一直顶到屏幕上沿和小白条下方 */

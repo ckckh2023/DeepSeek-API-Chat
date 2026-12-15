@@ -89,6 +89,12 @@ export const createConfig = ({
         // 站点图标放在 dist 根目录，file:// 下也能按相对路径加载
         { from: path.join(webIcons, 'favicon.svg'), to: 'favicon.svg' },
         { from: path.join(webIcons, 'apple-touch-icon.png'), to: 'apple-touch-icon.png' },
+        // Maple Mono 的 SIL OFL 许可随包发布（字体经 asset/resource 打包）
+        {
+          from: path.join(root, 'assets/fonts/LICENSE.txt'),
+          to: 'static/media/MapleMono-LICENSE.txt',
+          toType: 'file',
+        },
       ],
     }),
   ],

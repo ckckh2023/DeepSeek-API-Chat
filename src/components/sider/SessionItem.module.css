@@ -53,6 +53,7 @@
 /* 勾选圈常驻在行内，非多选时收缩为零；进入多选展开、退出收缩，
    标题跟着 flex 布局平滑右移 / 左移，两个方向都有过渡 */
 .check {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,6 +68,53 @@
     width var(--ds-transition-duration) var(--ds-ease-in-out),
     margin-right var(--ds-transition-duration) var(--ds-ease-in-out),
     opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+/* 勾选 / 取消勾选：空心圈与实心勾选圈原地叠放，双向交叉过渡。
+   选中时实心圈带回弹放大入场，空心圈缩小淡出；
+   取消时实心圈加速缩小淡出（退场），空心圈再放大淡入回来。
+   回弹过冲后的尺寸仍小于 18px 容器，不会被 overflow 裁切。 */
+.checkIcon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.checkOutline {
+  opacity: 1;
+  transform: scale(1);
+  /* 回到未选中：空心圈从略小状态放大淡入 */
+  transition:
+    opacity 180ms var(--ds-ease-in-out),
+    transform 180ms var(--ds-ease-in-out);
+}
+
+.checkFilled {
+  opacity: 0;
+  transform: scale(0.4);
+  /* 退场：加速缩小淡出，利落不拖沓 */
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in;
+}
+
+.check[data-selected='true'] .checkOutline {
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 120ms ease-in,
+    transform 120ms ease-in;
+}
+
+.check[data-selected='true'] .checkFilled {
+  opacity: 1;
+  transform: scale(1);
+  /* 入场：轻微回弹，过冲约 1.08 倍 */
+  transition:
+    opacity 160ms ease-out,
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .item.multi .check {

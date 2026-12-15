@@ -176,8 +176,17 @@ export const SessionItem = memo(function SessionItem({
         closeMobileSider()
       }}
     >
-      <span className={styles.check}>
-        {multi && (selected ? <IconCircleChecked16 /> : <IconCircleOutline16 />)}
+      <span className={styles.check} data-selected={selected}>
+        {multi && (
+          <>
+            <span className={clsx(styles.checkIcon, styles.checkOutline)} aria-hidden="true">
+              <IconCircleOutline16 />
+            </span>
+            <span className={clsx(styles.checkIcon, styles.checkFilled)} aria-hidden="true">
+              <IconCircleChecked16 />
+            </span>
+          </>
+        )}
       </span>
       <div className={styles.title}>{displayTitle}</div>
       {multi ? null : isMobile && !showSessionMenuButton ? (

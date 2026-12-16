@@ -35,19 +35,19 @@ if (existsSync(androidIcons) && existsSync(androidRes)) {
 // 卡通应用图标：每个候选图标一个 activity-alias，与前端 src/app/appIcons.ts 的 id 一一对应。
 // MainActivity 不直接持有 LAUNCHER 入口：禁用正在运行的 Activity 会让最近任务失效，
 // 而别名只是入口不是实际组件，禁用别名不影响运行中的 MainActivity。
-// V2：安全区版图标使用新组件名，避免桌面继续按旧组件名显示缓存的满幅裁剪图标。
+// V3：安全区版图标使用新组件名，避免桌面继续按旧组件名显示缓存的满幅裁剪图标。
 // 默认别名也一起换新，保证升级后至少有一个全新且可用的桌面入口。
 const appIconAliases = [
-  { alias: '.IconDefaultV2', icon: '@mipmap/ic_launcher', enabled: true },
-  { alias: '.IconDeepSeekV2', icon: '@mipmap/ic_icon_deepseek' },
-  { alias: '.IconGptV2', icon: '@mipmap/ic_icon_gpt' },
-  { alias: '.IconGeminiV2', icon: '@mipmap/ic_icon_gemini' },
-  { alias: '.IconDoubaoV2', icon: '@mipmap/ic_icon_doubao' },
+  { alias: '.IconDefaultV3', icon: '@mipmap/ic_launcher', enabled: true },
+  { alias: '.IconDeepSeekV3', icon: '@mipmap/ic_icon_deepseek' },
+  { alias: '.IconGptV3', icon: '@mipmap/ic_icon_gpt' },
+  { alias: '.IconGeminiV3', icon: '@mipmap/ic_icon_gemini' },
+  { alias: '.IconDoubaoV3', icon: '@mipmap/ic_icon_doubao' },
 ]
 
 if (existsSync(androidManifest)) {
   let source = readFileSync(androidManifest, 'utf8')
-  if (!source.includes('android:name=".IconDefaultV2"')) {
+  if (!source.includes('android:name=".IconDefaultV3"')) {
     // 把 MainActivity 的 LAUNCHER 入口挪给别名
     source = source.replace(
       /\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN" \/>\s*<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>/,
@@ -98,13 +98,40 @@ const appIconDensities = [
 
 if (existsSync(androidRes)) {
   const { default: sharp } = await import('sharp')
+  // 外圈要延续原图背景，不能用整图平均色：人物深色区域会把豆包等图标的
+  // 浅蓝背景平均成灰紫色，圆角遮罩内就会出现一圈明显的异色边。
+  // 只采顶部两角；底部两角可能已经被人物头发或衣服占据。
+  const readTopEdgeBackground = async (source) => {
+    const { width, height } = await sharp(source).metadata()
+    if (!width || !height) {
+      throw new Error(`无法读取图标尺寸: ${source}`)
+    }
+    const size = Math.max(1, Math.round(Math.min(width, height) * 0.08))
+    const regions = [
+      { left: 0, top: 0 },
+      { left: width - size, top: 0 },
+
+    ]
+    const samples = await Promise.all(
+      regions.map((region) =>
+        sharp(source)
+          .extract({ ...region, width: size, height: size })
+          .resize(1, 1)
+          .raw()
+          .toBuffer()
+      )
+    )
+    return [0, 1, 2].map((channel) =>
+      Math.round(samples.reduce((sum, sample) => sum + sample[channel], 0) / samples.length)
+    )
+  }
   const colors = []
   for (const { id, file } of appIconSources) {
     const source = join('assets/icons', file)
     if (!existsSync(source)) {
       continue
     }
-    const { data } = await sharp(source).resize(1, 1).raw().toBuffer({ resolveWithObject: true })
+    const data = await readTopEdgeBackground(source)
     const hex = (value) => value.toString(16).padStart(2, '0')
     colors.push(
       `  <color name="ic_icon_${id}_background">#${hex(data[0])}${hex(data[1])}${hex(data[2])}</color>`
@@ -120,7 +147,7 @@ if (existsSync(androidRes)) {
         .png()
         .toFile(join(outDir, `ic_icon_${id}.png`))
       // 自适应前景仍是完整 108dp 不透明画布，但原图只占中央 66dp 安全区。
-      // 外圈用平均色填满：既不保留透明边，也让系统遮罩只裁背景、不裁人物。
+      // 外圈用顶部边缘背景色填满：既不保留透明边，也让系统遮罩只裁背景、不裁人物。
       const contentSize = Math.round((foreground * 66) / 108)
       const content = await sharp(source)
         .resize(contentSize, contentSize)
@@ -232,11 +259,11 @@ public class MainActivity extends BridgeActivity {
   private String pendingPhotoUri = null;
   /** 桌面图标别名：与 manifest 里注入的 activity-alias 一一对应，「default」是默认图标 */
   private static final String[][] APP_ICON_ALIASES = {
-    {"default", ".IconDefaultV2"},
-    {"deepseek", ".IconDeepSeekV2"},
-    {"gpt", ".IconGptV2"},
-    {"gemini", ".IconGeminiV2"},
-    {"doubao", ".IconDoubaoV2"},
+    {"default", ".IconDefaultV3"},
+    {"deepseek", ".IconDeepSeekV3"},
+    {"gpt", ".IconGptV3"},
+    {"gemini", ".IconGeminiV3"},
+    {"doubao", ".IconDoubaoV3"},
   };
   /** 页面只写入待切换项；真正修改桌面入口延迟到 onStop，避免前台任务被桌面关闭 */
   private String pendingAppIcon = null;

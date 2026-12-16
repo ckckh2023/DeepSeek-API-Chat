@@ -338,8 +338,9 @@ public class MainActivity extends BridgeActivity {
     dispatchLayout();
   }
 
+  /** BridgeActivity.onStop 也是 public，覆写时不能收窄为 protected。 */
   @Override
-  protected void onStop() {
+  public void onStop() {
     super.onStop();
     if (pendingAppIcon == null) {
       return;

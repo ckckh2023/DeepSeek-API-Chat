@@ -1,6 +1,6 @@
 import { translate } from '../i18n/index.js'
 import { showToast } from '../components/base/toastState.js'
-import { isTauri } from './platform.js'
+import { isIOSApp, isTauri } from './platform.js'
 import { syncAppIconWithNative } from './appIcons.js'
 
 /** MainActivity 注入的原生桥接，只有 Android 上有 */
@@ -149,6 +149,10 @@ export const setupSystemBars = () => {
   window.__fileOpenFailed = () => showToast(translate('fileOpenFailed'))
   const systemBars = window.SystemBars
   if (!systemBars) {
+    // iOS 不需要 SystemBars 安全区桥，但 AppDelegate 注册了独立的 appIcon 消息入口
+    if (isIOSApp()) {
+      syncAppIconWithNative()
+    }
     return
   }
   // 标记「高度由原生键盘驱动」，只有这时才给 .app-frame 加高度过渡：

@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const plistPath = 'ios/App/App/Info.plist'
 
@@ -124,6 +124,63 @@ private func disableWebInputAccessory() {
 
     writeFileSync(appDelegatePath, appDelegate)
   }
+
+
+  // 卡通应用图标：页面通过 window.webkit.messageHandlers.appIcon 发来图标 id。
+  // 用系统 setAlternateIconName 切换；iOS 会显示自己的确认弹窗，不能静默切换。
+  if (!appDelegate.includes('registerAppIconHandler')) {
+    const anchor = /^([\t ]*)disableWebInputAccessory\(\)[\t ]*$/m
+
+    if (!anchor.test(appDelegate)) {
+      throw new Error('iOS AppDelegate: failed to find native bridge anchor')
+    }
+
+    appDelegate = appDelegate.replace(
+      anchor,
+      (match, indent) => `${match}\n${indent}registerAppIconHandler()`
+    )
+    appDelegate = appDelegate.replace('import Capacitor', 'import Capacitor\nimport WebKit')
+    appDelegate = appDelegate.replace(
+      'var window: UIWindow?',
+      'var window: UIWindow?\n\n    private var appIconHandlerRegistered = false'
+    )
+    appDelegate = appDelegate.replace(
+      /(func applicationDidBecomeActive\([^\n]+\) \{\r?\n)/,
+      '$1        registerAppIconHandler()\n'
+    )
+    appDelegate = `${appDelegate.replace(/\s*$/, '')}
+
+extension AppDelegate: WKScriptMessageHandler {
+    func registerAppIconHandler() {
+        guard !appIconHandlerRegistered,
+              let controller = window?.rootViewController as? CAPBridgeViewController,
+              let webView = controller.webView else { return }
+        webView.configuration.userContentController.add(self, name: "appIcon")
+        appIconHandlerRegistered = true
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "appIcon", let icon = message.body as? String else { return }
+        let alternateIcons = [
+            "deepseek": "AppIconDeepSeek",
+            "gpt": "AppIconGpt",
+            "gemini": "AppIconGemini",
+            "doubao": "AppIconDoubao"
+        ]
+        let iconName: String? = icon == "default" ? nil : alternateIcons[icon]
+        let application = UIApplication.shared
+        guard application.supportsAlternateIcons, application.alternateIconName != iconName else { return }
+        application.setAlternateIconName(iconName) { error in
+            if let error = error {
+                NSLog("Failed to change app icon: %@", error.localizedDescription)
+            }
+        }
+    }
+}
+`
+
+    writeFileSync(appDelegatePath, appDelegate)
+  }
 }
 
 const appIconSource = 'assets/icon-ios.png'
@@ -160,4 +217,68 @@ if (existsSync(appIconDir)) {
   }
 } else if (existsSync('ios')) {
   throw new Error(`iOS app icon set not found: ${appIconDir}`)
+}
+// 卡通应用图标：每个备选项都是独立的 1024×1024 App Icon Set。
+// Xcode 14+ 会由单张图生成系统各处所需尺寸，并根据下面的构建设置自动写
+// CFBundleAlternateIcons；不要再手写旧的 CFBundleIconFiles / 多尺寸 PNG 列表。
+const alternateAppIcons = [
+  { id: 'deepseek', file: 'DeepSeek-icon.webp', assetName: 'AppIconDeepSeek' },
+  { id: 'gpt', file: 'GPT-icon.webp', assetName: 'AppIconGpt' },
+  { id: 'gemini', file: 'Gemini-icon.webp', assetName: 'AppIconGemini' },
+  { id: 'doubao', file: 'Doubao-icon.webp', assetName: 'AppIconDoubao' },
+]
+const assetCatalogPath = 'ios/App/App/Assets.xcassets'
+const xcodeProjectPath = 'ios/App/App.xcodeproj/project.pbxproj'
+
+if (existsSync(assetCatalogPath)) {
+  const { default: sharp } = await import('sharp')
+
+  for (const { file, assetName } of alternateAppIcons) {
+    const source = `assets/icons/${file}`
+    if (!existsSync(source)) {
+      throw new Error(`iOS alternate app icon source not found: ${source}`)
+    }
+
+    const iconSetPath = `${assetCatalogPath}/${assetName}.appiconset`
+    mkdirSync(iconSetPath, { recursive: true })
+    const filename = `${assetName}.png`
+    await sharp(source).resize(1024, 1024).removeAlpha().png().toFile(`${iconSetPath}/${filename}`)
+    writeFileSync(
+      `${iconSetPath}/Contents.json`,
+      `${JSON.stringify(
+        {
+          images: [{ filename, idiom: 'universal', platform: 'ios', size: '1024x1024' }],
+          info: { author: 'xcode', version: 1 },
+        },
+        null,
+        2
+      )}\n`
+    )
+  }
+}
+
+if (existsSync(xcodeProjectPath)) {
+  let project = readFileSync(xcodeProjectPath, 'utf8')
+
+  if (!project.includes('ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS')) {
+    let replacements = 0
+    project = project.replace(
+      /^([\t ]*)ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;$/gm,
+      (match, indent) => {
+        replacements += 1
+        return [
+          match,
+          `${indent}ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;`,
+          `${indent}ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = (`,
+          ...alternateAppIcons.map(({ assetName }) => `${indent}\t${assetName},`),
+          `${indent});`,
+        ].join('\n')
+      }
+    )
+
+    if (replacements === 0) {
+      throw new Error('iOS Xcode project: failed to find app icon build settings')
+    }
+    writeFileSync(xcodeProjectPath, project)
+  }
 }

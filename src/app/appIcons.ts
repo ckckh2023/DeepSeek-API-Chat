@@ -1,10 +1,20 @@
 /**
- * 卡通应用图标：插件开关与选中项存 pluginSettings['app-icon']（config.icon），
- * 这里负责把状态翻译成安卓原生的 activity-alias 切换。
- * 图标源文件在 assets/icons，构建期由 scripts/prepare-native.mjs 生成安卓 mipmap，
- * 原生侧每个图标对应一个 activity-alias，任意时刻只启用一个。
+ * 卡通应用图标：插件开关与选中项存 pluginSettings['app-icon']（config.icon）。
+ * 安卓由 scripts/prepare-native.mjs 生成 activity-alias，iOS 由 prepare-ios.mjs
+ * 生成 App Icon Set；两端共用这里的图标 id，新增图标时同步更新两份构建脚本。
  */
 import { useSettings } from '../services/settings.js'
+
+declare global {
+  interface Window {
+    /** iOS WKWebView 原生消息入口，由 AppDelegate 注册 appIcon handler */
+    webkit?: {
+      messageHandlers?: {
+        appIcon?: { postMessage: (icon: string) => void }
+      }
+    }
+  }
+}
 
 export const APP_ICON_PLUGIN = 'app-icon'
 
@@ -33,9 +43,10 @@ export const readAppIconId = (config: unknown): string => {
 export const readSelectedAppIcon = (): string =>
   readAppIconId(useSettings.getState().pluginSettings[APP_ICON_PLUGIN]?.config)
 
-/** 通知原生切换桌面图标；没有原生桥（网页 / 桌面 / iOS）时是 no-op */
+/** 通知安卓 / iOS 原生切换桌面图标；网页和桌面端没有原生桥，静默跳过 */
 export const applyAppIcon = (icon: string) => {
   window.SystemBars?.setAppIcon?.(icon)
+  window.webkit?.messageHandlers?.appIcon?.postMessage(icon)
 }
 
 /**

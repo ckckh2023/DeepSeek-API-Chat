@@ -23,7 +23,7 @@ import {
 import type { SessionIndexEntry } from '../../services/chat/history/format.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { ExportProgress } from './ExportProgress.js'
-import { isAndroidApp, isCapacitor, isTauri } from '../../app/platform.js'
+import { isAndroidApp, isCapacitor, isIOSApp, isTauri } from '../../app/platform.js'
 import { applyAppIcon, DEFAULT_APP_ICON, readSelectedAppIcon } from '../../app/appIcons.js'
 import { saveNativeDocument } from '../../app/nativeDocuments.js'
 import { pushBackHandler } from '../../app/backStack.js'
@@ -1109,8 +1109,8 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
    * 停在设置页期间正好被暂停的概率很低，那一点旧值不值得为它引入一套订阅。
    */
   const showPaused = profileEditor && isAutoPaused(readMemoryState().failures)
-  // 换桌面图标只有安卓 App 有这个能力，其它端整行不展示
-  if (iconEditor && !isAndroidApp()) {
+  // 换桌面图标只有安卓和 iOS App 有这个能力，其它端整行不展示
+  if (iconEditor && !isAndroidApp() && !isIOSApp()) {
     return null
   }
   return (

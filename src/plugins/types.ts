@@ -63,7 +63,7 @@ export interface PluginUiMeta {
    * 'text'：正文存 pluginSettings[name].config.text，设置页共用 PluginPromptDialog。
    * 'profile'：宿主另有存储（如记忆档案存独立键），弹窗自己读写，不经过 config.text。
    * 'icons'：宿主提供的图标选择弹窗（卡通应用图标），选择结果写 config.icon，
-   *          原生切换由宿主执行；仅安卓 App 展示该插件行。
+   *          原生切换由宿主执行；仅安卓 / iOS App 展示该插件行。
    *
    * 这是插件唯一能选的三种存储形态；不是「可扩展的编辑器类型」——有第四种真实需求时再加。
    */

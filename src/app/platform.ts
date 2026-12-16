@@ -20,6 +20,9 @@ export const isCapacitor = () =>
  */
 export const isAndroidApp = () => isCapacitor() && Capacitor.getPlatform() === 'android'
 
+/** iOS App：备选桌面图标通过 WKScriptMessageHandler 切到原生 setAlternateIconName */
+export const isIOSApp = () => isCapacitor() && Capacitor.getPlatform() === 'ios'
+
 /**
  * 普通浏览器（网页版）。
  * 原生 WebView 打开 blob: 链接会白屏甚至卡死（Tauri 新建窗口失败、安卓把主页面导航过去回不来），

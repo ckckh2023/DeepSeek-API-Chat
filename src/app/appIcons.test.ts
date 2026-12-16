@@ -30,11 +30,18 @@ describe('applyAppIcon', () => {
     expect(() => applyAppIcon('gpt')).not.toThrow()
   })
 
-  it('有原生桥时按 id 调用原生', () => {
+  it('有安卓原生桥时按 id 调用原生', () => {
     const setAppIcon = vi.fn()
     vi.stubGlobal('window', { SystemBars: { setAppIcon } })
     applyAppIcon('doubao')
     expect(setAppIcon).toHaveBeenCalledWith('doubao')
+  })
+
+  it('有 iOS 原生桥时通过 WKScriptMessageHandler 发送 id', () => {
+    const postMessage = vi.fn()
+    vi.stubGlobal('window', { webkit: { messageHandlers: { appIcon: { postMessage } } } })
+    applyAppIcon('gemini')
+    expect(postMessage).toHaveBeenCalledWith('gemini')
   })
 })
 

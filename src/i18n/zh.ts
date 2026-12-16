@@ -214,8 +214,7 @@ export const zh = {
   pluginSectionBuiltin: '内置插件',
   pluginSectionCommunity: '非官方插件',
   pluginAppIconLabel: '卡通应用图标',
-  pluginAppIconDescription:
-    '把桌面图标换成卡通形象，仅安卓 App 生效；部分机型要返回桌面后才会刷新。',
+  pluginAppIconDescription: '桌面图标变为卡通形象，可自主选择常见的动画形象，需返回桌面可生效',
   pluginCommunityEmpty:
     '暂无非官方插件。非官方插件以编译期社区插件形式随包发布，暂不支持运行时安装。',
   updateSettingLabel: '软件版本',

@@ -225,7 +225,7 @@ export const en = {
   pluginSectionCommunity: 'Unofficial plugins',
   pluginAppIconLabel: 'Cartoon app icon',
   pluginAppIconDescription:
-    'Swap the launcher icon for a cartoon look. Android app only; some devices refresh the icon after returning to the home screen.',
+    'Turn the launcher icon into a familiar cartoon character of your choice. Return to the home screen for the change to take effect.',
   pluginCommunityEmpty:
     'No unofficial plugins yet. Unofficial plugins are bundled at build time as community plugins; runtime installation is not supported.',
   updateSettingLabel: 'Software version',

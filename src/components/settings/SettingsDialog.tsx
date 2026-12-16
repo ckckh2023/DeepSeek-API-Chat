@@ -74,7 +74,7 @@ import { Switch } from '../base/Switch.js'
 import { showToast } from '../base/toastState.js'
 import { usePresence } from '../base/usePresence.js'
 import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
-import { AppIconPicker } from './AppIconPicker.js'
+import { AppIconDialog } from './AppIconDialog.js'
 import {
   setHistoryImportProgress,
   useHistoryImportProgress,
@@ -1097,9 +1097,10 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
   const initialText = readConfigText(state?.config) || builtin
   const editable = plugin.ui?.editable === true
   const profileEditor = plugin.ui?.editor === 'profile'
-  const iconPicker = plugin.ui?.iconPicker === true
+  const iconEditor = plugin.ui?.editor === 'icons'
   const tooltipKey = (plugin.ui?.tooltipKey ?? 'pluginPromptEditNamed') as TranslationKey
   const [profileOpen, setProfileOpen] = useState(false)
+  const [iconDialogOpen, setIconDialogOpen] = useState(false)
   /**
    * 自动整理被暂停时在插件行上直说。
    *
@@ -1109,7 +1110,7 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
    */
   const showPaused = profileEditor && isAutoPaused(readMemoryState().failures)
   // 换桌面图标只有安卓 App 有这个能力，其它端整行不展示
-  if (iconPicker && !isAndroidApp()) {
+  if (iconEditor && !isAndroidApp()) {
     return null
   }
   return (
@@ -1122,12 +1123,20 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
         status={null}
         action={
           <div className={styles.pluginActions}>
-            {editable || profileEditor ? (
+            {editable || profileEditor || iconEditor ? (
               <IconButton
                 size="xs"
                 icon={<IconEditOutline16 />}
                 tooltip={t(tooltipKey, { name: label })}
-                onClick={() => (profileEditor ? setProfileOpen(true) : setEditorOpen(true))}
+                onClick={() => {
+                  if (iconEditor) {
+                    setIconDialogOpen(true)
+                  } else if (profileEditor) {
+                    setProfileOpen(true)
+                  } else {
+                    setEditorOpen(true)
+                  }
+                }}
               />
             ) : null}
             <Switch
@@ -1136,7 +1145,7 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
               onChange={(enabled) => {
                 setPluginEnabled(plugin.name, enabled)
                 // 开启立即切到上次选中的卡通图标（首次为 DeepSeek），关闭恢复默认图标
-                if (iconPicker) {
+                if (iconEditor) {
                   applyAppIcon(enabled ? readSelectedAppIcon() : DEFAULT_APP_ICON)
                 }
               }}
@@ -1144,7 +1153,13 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
           </div>
         }
       />
-      {iconPicker && state?.enabled === true ? <AppIconPicker /> : null}
+      {iconEditor ? (
+        <AppIconDialog
+          open={iconDialogOpen}
+          title={t('pluginPromptDialogTitle', { name: label })}
+          onClose={() => setIconDialogOpen(false)}
+        />
+      ) : null}
       {editable && !profileEditor ? (
         <PluginPromptDialog
           open={editorOpen}

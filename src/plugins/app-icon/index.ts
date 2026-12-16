@@ -13,7 +13,8 @@ export const appIconPlugin: PromptPlugin = {
   ui: {
     labelKey: 'pluginAppIconLabel',
     descriptionKey: 'pluginAppIconDescription',
-    iconPicker: true,
+    // 图标选择走宿主弹窗，不是正文编辑：不加 editable（那个字段专指 config.text）
+    editor: 'icons',
   },
   apply: () => undefined,
 }

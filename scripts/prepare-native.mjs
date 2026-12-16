@@ -108,12 +108,17 @@ if (existsSync(androidRes)) {
     for (const { dir, icon, foreground } of appIconDensities) {
       const outDir = join(androidRes, dir)
       mkdirSync(outDir, { recursive: true })
+      // 普通图标和自适应前景都压平成不透明：原图的透明边会被部分桌面检测并
+      // 「裁透明边放大」，导致人物被二次放大裁切；用整图平均色填满后没有透明边可裁。
+      const background = { r: data[0], g: data[1], b: data[2] }
       await sharp(source)
         .resize(icon, icon)
+        .flatten({ background })
         .png()
         .toFile(join(outDir, `ic_icon_${id}.png`))
       await sharp(source)
         .resize(foreground, foreground)
+        .flatten({ background })
         .png()
         .toFile(join(outDir, `ic_icon_${id}_foreground.png`))
     }

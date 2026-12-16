@@ -62,17 +62,14 @@ export interface PluginUiMeta {
    *
    * 'text'：正文存 pluginSettings[name].config.text，设置页共用 PluginPromptDialog。
    * 'profile'：宿主另有存储（如记忆档案存独立键），弹窗自己读写，不经过 config.text。
+   * 'icons'：宿主提供的图标选择弹窗（卡通应用图标），选择结果写 config.icon，
+   *          原生切换由宿主执行；仅安卓 App 展示该插件行。
    *
-   * 这是插件唯一能选的两种存储形态；不是「可扩展的编辑器类型」——有第三种真实需求时再加。
+   * 这是插件唯一能选的三种存储形态；不是「可扩展的编辑器类型」——有第四种真实需求时再加。
    */
-  readonly editor?: 'text' | 'profile'
+  readonly editor?: 'text' | 'profile' | 'icons'
   /** 预设正文：有值时编辑弹窗顶部出现预设按钮，点一下填入输入框 */
   readonly presets?: readonly PluginPreset[]
-  /**
-   * 行内图标选择器（卡通应用图标）：开关打开后在插件行下方展示图标网格。
-   * 插件只声明元数据，选择结果写 config.icon，原生切换由宿主执行；仅安卓 App 展示该插件行。
-   */
-  readonly iconPicker?: boolean
 }
 
 export interface PromptPlugin {

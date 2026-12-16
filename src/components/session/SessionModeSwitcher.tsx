@@ -59,7 +59,7 @@ export const SessionModeSwitcher = () => {
         aria-expanded={open}
         onClick={toggle}
       >
-        {isPro ? <IconDiamondOutline16 /> : <IconLightningOutline16 />}
+        {isPro ? <IconDiamondOutline16 filled /> : <IconLightningOutline16 filled />}
         {t(isPro ? 'chatModePro' : 'chatModeFlash')}
       </button>
       {open ? (

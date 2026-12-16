@@ -12,9 +12,13 @@ import { setChatMode, useChatMode, type ChatMode } from '../../services/chatMode
 import { IconDiamondOutline16, IconLightningOutline16 } from '../base/icons.js'
 import styles from './ModeSwitch.module.css'
 
-const MODE_OPTIONS: { value: ChatMode; label: TranslationKey; icon: ReactNode }[] = [
-  { value: 'flash', label: 'chatModeFlash', icon: <IconLightningOutline16 /> },
-  { value: 'pro', label: 'chatModePro', icon: <IconDiamondOutline16 /> },
+const MODE_OPTIONS: {
+  value: ChatMode
+  label: TranslationKey
+  icon: (filled: boolean) => ReactNode
+}[] = [
+  { value: 'flash', label: 'chatModeFlash', icon: (filled) => <IconLightningOutline16 filled={filled} /> },
+  { value: 'pro', label: 'chatModePro', icon: (filled) => <IconDiamondOutline16 filled={filled} /> },
 ]
 
 /** 横向移动超过这个距离才接管拖动，避免误伤点击 */
@@ -318,7 +322,7 @@ export const ModeSwitch = ({
           className={clsx(styles.option, activeMode === option.value && styles.selected)}
           onClick={() => commit(option.value)}
         >
-          <span className={styles.icon}>{option.icon}</span>
+          <span className={styles.icon}>{option.icon(activeMode === option.value)}</span>
           <span className={styles.label}>{t(option.label)}</span>
         </button>
       ))}

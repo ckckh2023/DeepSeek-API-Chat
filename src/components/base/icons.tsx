@@ -183,27 +183,52 @@ export const IconPinOutline16 = ({ off = false }: { off?: boolean }) => (
   </svg>
 )
 
-export const IconLightningOutline16 = () => (
+/** 闪电：整体右倾、转角圆角化，尺寸缩小至与钻石相近 */
+const LIGHTNING_PATH = 'M8.61 2.74L4.11 8.63Q3.68 9.19 4.38 9.19L6.75 9.19Q7.45 9.19 7.37 9.89L7.04 13.12Q6.96 13.81 7.39 13.26L11.89 7.37Q12.32 6.81 11.62 6.81L9.25 6.81Q8.55 6.81 8.63 6.11L8.96 2.88Q9.04 2.19 8.61 2.74Z'
+/** 钻石外框：转角圆角化 */
+const DIAMOND_PATH = 'M2.84 5.78L4.89 3.52Q5.36 3.00 6.06 3.00L9.95 3.00Q10.65 3.00 11.12 3.52L13.17 5.78Q13.64 6.30 13.20 6.84L8.44 12.66Q8.00 13.20 7.56 12.66L2.81 6.84Q2.37 6.30 2.84 5.78Z'
+/** 空心钻石内部的水平横线：两端收在内部，不与外部框架相连 */
+const DIAMOND_BAR_PATH = 'M6 6.3h4'
+/** 实心钻石用来挖空横线的圆角矩形，外形与空心横线的描边外沿对齐 */
+const DIAMOND_BAR_HOLE_PATH = 'M5.3 5.6H10.7A.7.7 0 0 1 10.7 7H5.3A.7.7 0 0 1 5.3 5.6Z'
+
+/** 闪电：filled 为选中态实心；空心与实心内部都保持纯净 */
+export const IconLightningOutline16 = ({ filled = false }: { filled?: boolean }) => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
-      d="M9.2 1.5 3.8 8.7h3.1l-.9 5.8 5.2-7.2H8l1.2-5.8Z"
+      d={LIGHTNING_PATH}
+      fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={1.7}
+      strokeWidth={1.4}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
   </svg>
 )
 
-export const IconDiamondOutline16 = () => (
+/** 钻石：filled 为选中态实心；空心时内含一条独立横线，实心时该横线挖空为透明 */
+export const IconDiamondOutline16 = ({ filled = false }: { filled?: boolean }) => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path
-      d="M3.1 6.3 5.7 3h4.6l2.6 3.3L8 13.2 3.1 6.3Z"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinejoin="round"
-    />
-    <path d="M4 6.3h8" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" />
+    {filled ? (
+      <>
+        <path
+          d={`${DIAMOND_PATH}${DIAMOND_BAR_HOLE_PATH}`}
+          fill="currentColor"
+          fillRule="evenodd"
+        />
+        <path d={DIAMOND_PATH} stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+      </>
+    ) : (
+      <>
+        <path d={DIAMOND_PATH} stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+        <path
+          d={DIAMOND_BAR_PATH}
+          stroke="currentColor"
+          strokeWidth={1.4}
+          strokeLinecap="round"
+        />
+      </>
+    )}
   </svg>
 )
 

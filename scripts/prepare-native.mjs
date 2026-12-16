@@ -35,17 +35,19 @@ if (existsSync(androidIcons) && existsSync(androidRes)) {
 // 卡通应用图标：每个候选图标一个 activity-alias，与前端 src/app/appIcons.ts 的 id 一一对应。
 // MainActivity 不直接持有 LAUNCHER 入口：禁用正在运行的 Activity 会让最近任务失效，
 // 而别名只是入口不是实际组件，禁用别名不影响运行中的 MainActivity。
+// V2：安全区版图标使用新组件名，避免桌面继续按旧组件名显示缓存的满幅裁剪图标。
+// 默认别名也一起换新，保证升级后至少有一个全新且可用的桌面入口。
 const appIconAliases = [
-  { alias: '.IconDefault', icon: '@mipmap/ic_launcher', enabled: true },
-  { alias: '.IconDeepSeek', icon: '@mipmap/ic_icon_deepseek' },
-  { alias: '.IconGpt', icon: '@mipmap/ic_icon_gpt' },
-  { alias: '.IconGemini', icon: '@mipmap/ic_icon_gemini' },
-  { alias: '.IconDoubao', icon: '@mipmap/ic_icon_doubao' },
+  { alias: '.IconDefaultV2', icon: '@mipmap/ic_launcher', enabled: true },
+  { alias: '.IconDeepSeekV2', icon: '@mipmap/ic_icon_deepseek' },
+  { alias: '.IconGptV2', icon: '@mipmap/ic_icon_gpt' },
+  { alias: '.IconGeminiV2', icon: '@mipmap/ic_icon_gemini' },
+  { alias: '.IconDoubaoV2', icon: '@mipmap/ic_icon_doubao' },
 ]
 
 if (existsSync(androidManifest)) {
   let source = readFileSync(androidManifest, 'utf8')
-  if (!source.includes('android:name=".IconDefault"')) {
+  if (!source.includes('android:name=".IconDefaultV2"')) {
     // 把 MainActivity 的 LAUNCHER 入口挪给别名
     source = source.replace(
       /\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN" \/>\s*<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>/,
@@ -75,6 +77,7 @@ if (existsSync(androidManifest)) {
 }
 
 // 卡通应用图标：assets/icons 下的 webp 生成各密度 mipmap。
+
 // 自适应图标画布 108dp，但桌面只显示中央约 72dp；原图必须缩进 66dp 安全区，
 // 让遮罩只裁外圈背景，而不是把满幅原图裁到只剩 72/108。
 // 文件名与 manifest 里 alias 的 android:icon 一一对应（ic_icon_{id}）。
@@ -229,11 +232,11 @@ public class MainActivity extends BridgeActivity {
   private String pendingPhotoUri = null;
   /** 桌面图标别名：与 manifest 里注入的 activity-alias 一一对应，「default」是默认图标 */
   private static final String[][] APP_ICON_ALIASES = {
-    {"default", ".IconDefault"},
-    {"deepseek", ".IconDeepSeek"},
-    {"gpt", ".IconGpt"},
-    {"gemini", ".IconGemini"},
-    {"doubao", ".IconDoubao"},
+    {"default", ".IconDefaultV2"},
+    {"deepseek", ".IconDeepSeekV2"},
+    {"gpt", ".IconGptV2"},
+    {"gemini", ".IconGeminiV2"},
+    {"doubao", ".IconDoubaoV2"},
   };
   /** 页面只写入待切换项；真正修改桌面入口延迟到 onStop，避免前台任务被桌面关闭 */
   private String pendingAppIcon = null;

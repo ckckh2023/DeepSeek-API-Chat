@@ -1,11 +1,9 @@
 import clsx from 'clsx'
-import {
-  APP_ICON_PLUGIN,
-  appIconOptions,
-  applyAppIcon,
-  readAppIconId,
-} from '../../app/appIcons.js'
+import { useEffect, useState } from 'react'
+import { APP_ICON_PLUGIN, appIconOptions, applyAppIcon, readAppIconId } from '../../app/appIcons.js'
+import { useTranslate } from '../../i18n/index.js'
 import { setPluginConfig, useSettings } from '../../services/settings.js'
+import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { usePresence } from '../base/usePresence.js'
 import deepSeekImage from '../../../assets/icons/DeepSeek-icon.webp'
@@ -23,8 +21,8 @@ const images: Record<string, string> = {
 }
 
 /**
- * 卡通应用图标选择弹窗：点选即写入插件 config，不需要「保存」按钮。
- * 插件开着时立即通知原生切换；关着时只保存选择，开启后生效。
+ * 卡通应用图标选择弹窗：点选只更新草稿，「确定」才保存并通知原生切换；
+ * 「取消」或关闭弹窗不影响当前图标。插件关着时只保存选择，开启后生效。
  */
 export const AppIconDialog = ({
   open,
@@ -35,27 +33,54 @@ export const AppIconDialog = ({
   title: string
   onClose: () => void
 }) => {
+  const t = useTranslate()
   const { mounted, visible } = usePresence(open)
   const state = useSettings((settings) => settings.pluginSettings[APP_ICON_PLUGIN])
   const selected = readAppIconId(state?.config)
+  const [draft, setDraft] = useState(selected)
+  useEffect(() => {
+    if (open) {
+      setDraft(selected)
+    }
+  }, [open, selected])
   if (!mounted) {
     return null
   }
   return (
-    <Modal title={title} state={visible ? 'open' : 'closed'} onClose={onClose}>
+    <Modal
+      title={title}
+      className={styles.pluginDialog}
+      mainClassName={styles.pluginDialogMain}
+      state={visible ? 'open' : 'closed'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outlined" size="m" onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button
+            size="m"
+            onClick={() => {
+              setPluginConfig(APP_ICON_PLUGIN, { icon: draft })
+              if (state?.enabled === true) {
+                applyAppIcon(draft)
+              }
+              onClose()
+            }}
+          >
+            {t('confirm')}
+          </Button>
+        </>
+      }
+    >
       <div className={styles.appIconGrid}>
         {appIconOptions.map((option) => (
           <button
             key={option.id}
             type="button"
-            className={clsx(styles.appIconOption, selected === option.id && styles.appIconSelected)}
-            aria-pressed={selected === option.id}
-            onClick={() => {
-              setPluginConfig(APP_ICON_PLUGIN, { icon: option.id })
-              if (state?.enabled === true) {
-                applyAppIcon(option.id)
-              }
-            }}
+            className={clsx(styles.appIconOption, draft === option.id && styles.appIconSelected)}
+            aria-pressed={draft === option.id}
+            onClick={() => setDraft(option.id)}
           >
             <img className={styles.appIconImage} src={images[option.id]} alt={option.name} />
             <span className={styles.appIconName}>{option.name}</span>

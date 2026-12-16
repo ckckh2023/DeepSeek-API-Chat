@@ -14,6 +14,8 @@ export const en = {
   chatModeFlashHint: 'For everyday conversations, quick responses',
   chatModeProHint:
     'Good at complex questions; no document parsing, image recognition, or web search',
+  chatModeSwitchedFlash: 'Switched to Fast mode',
+  chatModeSwitchedPro: 'Switched to Expert mode',
   contentCaveat: 'AI-generated, for reference only',
   imagePreview: 'View image',
   fileOpenFailed: 'Unable to open this file with the default app',

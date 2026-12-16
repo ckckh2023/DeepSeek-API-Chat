@@ -11,6 +11,8 @@ export const zh = {
   chatModePro: '专家模式',
   chatModeFlashHint: '适合日常对话，及时响应',
   chatModeProHint: '擅长复杂问题，不支持解析文档、识别图片和联网搜索',
+  chatModeSwitchedFlash: '已切换到快速模式',
+  chatModeSwitchedPro: '已切换到专家模式',
   contentCaveat: '内容由 AI 生成，请仔细甄别',
   imagePreview: '查看图片',
   fileOpenFailed: '无法用系统默认应用打开该文件',

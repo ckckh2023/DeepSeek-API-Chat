@@ -28,8 +28,7 @@
     border-color var(--ds-transition-duration) var(--ds-ease-in-out),
     color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  &:hover,
-  &[aria-expanded='true'] {
+  &:hover {
     border-color: var(--dsw-alias-border-l3);
     background-color: var(--dsw-alias-interactive-bg-hover);
     color: var(--dsw-alias-label-primary);
@@ -40,55 +39,6 @@
   }
 }
 
-.popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 900;
-  box-sizing: border-box;
-  padding: 6px;
-  border-radius: 12px;
-  background-color: var(--dsw-specific-menu);
-  box-shadow:
-    0 0 1px rgba(0, 0, 0, 0.2),
-    0 0 4px rgba(0, 0, 0, 0.02),
-    0 12px 32px rgba(0, 0, 0, 0.08);
-  transform-origin: top right;
-  animation: popover-in-down 0.18s var(--ds-ease-in-out);
-}
-
-.popover[data-state='closed'] {
-  pointer-events: none;
-  opacity: 0;
-  transform: scale(0.94) translateY(-4px);
-  transition:
-    opacity 0.18s var(--ds-ease-in-out),
-    transform 0.18s var(--ds-ease-in-out);
-}
-
-@keyframes popover-in-down {
-  from {
-    opacity: 0;
-    transform: scale(0.94) translateY(-4px);
-  }
-}
-
-@keyframes popover-in-up {
-  from {
-    opacity: 0;
-    transform: scale(0.94) translateY(4px);
-  }
-}
-
-@media (min-width: 768px) {
-  .popover {
-    animation-name: popover-in-up;
-  }
-
-  .popover[data-state='closed'] {
-    transform: scale(0.94) translateY(4px);
-  }
-}
 
 @media not all and (min-width: 768px) {
   .pill {

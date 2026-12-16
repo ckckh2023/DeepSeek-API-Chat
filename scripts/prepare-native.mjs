@@ -75,7 +75,8 @@ if (existsSync(androidManifest)) {
 }
 
 // 卡通应用图标：assets/icons 下的 webp 生成各密度 mipmap。
-// 自适应图标前景用满幅原图、背景取整图平均色，圆形遮罩下边缘不会露白。
+// 自适应图标画布 108dp，但桌面只显示中央约 72dp；原图必须缩进 66dp 安全区，
+// 让遮罩只裁外圈背景，而不是把满幅原图裁到只剩 72/108。
 // 文件名与 manifest 里 alias 的 android:icon 一一对应（ic_icon_{id}）。
 const appIconSources = [
   { id: 'deepseek', file: 'DeepSeek-icon.webp' },
@@ -108,17 +109,30 @@ if (existsSync(androidRes)) {
     for (const { dir, icon, foreground } of appIconDensities) {
       const outDir = join(androidRes, dir)
       mkdirSync(outDir, { recursive: true })
-      // 普通图标和自适应前景都压平成不透明：原图的透明边会被部分桌面检测并
-      // 「裁透明边放大」，导致人物被二次放大裁切；用整图平均色填满后没有透明边可裁。
+      // 普通图标保留完整原图并压平成不透明，供安卓 7 及更早系统使用。
       const background = { r: data[0], g: data[1], b: data[2] }
       await sharp(source)
         .resize(icon, icon)
         .flatten({ background })
         .png()
         .toFile(join(outDir, `ic_icon_${id}.png`))
-      await sharp(source)
-        .resize(foreground, foreground)
+      // 自适应前景仍是完整 108dp 不透明画布，但原图只占中央 66dp 安全区。
+      // 外圈用平均色填满：既不保留透明边，也让系统遮罩只裁背景、不裁人物。
+      const contentSize = Math.round((foreground * 66) / 108)
+      const content = await sharp(source)
+        .resize(contentSize, contentSize)
         .flatten({ background })
+        .png()
+        .toBuffer()
+      const composed = await sharp({
+        create: { width: foreground, height: foreground, channels: 3, background },
+      })
+        .composite([{ input: content, gravity: 'center' }])
+        .png()
+        .toBuffer()
+      // composite 会补一个值恒为 255 的 alpha 通道；独立流水线移除，避免桌面误判透明边
+      await sharp(composed)
+        .removeAlpha()
         .png()
         .toFile(join(outDir, `ic_icon_${id}_foreground.png`))
     }

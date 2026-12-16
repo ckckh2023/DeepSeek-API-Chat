@@ -221,6 +221,8 @@ public class MainActivity extends BridgeActivity {
     {"gemini", ".IconGemini"},
     {"doubao", ".IconDoubao"},
   };
+  /** 页面只写入待切换项；真正修改桌面入口延迟到 onStop，避免前台任务被桌面关闭 */
+  private String pendingAppIcon = null;
 
   @Override
   @SuppressWarnings("deprecation")
@@ -320,6 +322,17 @@ public class MainActivity extends BridgeActivity {
     // 从后台回来时视口可能变了（分屏、旋转），重新对齐一次
     refreshKeyboard();
     dispatchLayout();
+  }
+
+  @Override
+  protected void onStop() {
+    super.onStop();
+    if (pendingAppIcon == null) {
+      return;
+    }
+    String icon = pendingAppIcon;
+    pendingAppIcon = null;
+    applyAppIcon(icon);
   }
 
   /**
@@ -741,8 +754,8 @@ public class MainActivity extends BridgeActivity {
   }
 
   /**
-   * 切换桌面图标：先启用目标别名、再禁用其余，任何时刻桌面都保留一个入口。
-   * DONT_KILL_APP 保证当前进程不被杀；别名不是实际组件，禁用它不影响运行中的 MainActivity。
+   * 切换桌面图标：只在 onStop 调用，避免部分桌面/ROM 在当前入口被禁用时关闭前台任务。
+   * 先启用目标别名、再禁用其余，任何时刻桌面都保留一个入口；无变化的组件不重复设置。
    */
   private void applyAppIcon(String icon) {
     String target = "default";
@@ -753,25 +766,33 @@ public class MainActivity extends BridgeActivity {
     }
     for (String[] entry : APP_ICON_ALIASES) {
       if (entry[0].equals(target)) {
-        setIconAliasEnabled(entry[1], true);
+        setIconAliasEnabled(entry[1], true, entry[0].equals("default"));
       }
     }
     for (String[] entry : APP_ICON_ALIASES) {
       if (!entry[0].equals(target)) {
-        setIconAliasEnabled(entry[1], false);
+        setIconAliasEnabled(entry[1], false, entry[0].equals("default"));
       }
     }
   }
 
-  private void setIconAliasEnabled(String alias, boolean enabled) {
+  private void setIconAliasEnabled(String alias, boolean enabled, boolean enabledByDefault) {
     ComponentName component = new ComponentName(getPackageName(), getPackageName() + alias);
-    getPackageManager()
-        .setComponentEnabledSetting(
-            component,
-            enabled
-                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP);
+    PackageManager manager = getPackageManager();
+    int current = manager.getComponentEnabledSetting(component);
+    boolean currentlyEnabled =
+        current == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            || (current == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && enabledByDefault);
+    if (currentlyEnabled == enabled) {
+      return;
+    }
+    // DONT_KILL_APP 请求系统保留进程；部分厂商桌面仍可能重建任务，所以切换必须放在后台。
+    manager.setComponentEnabledSetting(
+        component,
+        enabled
+            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        PackageManager.DONT_KILL_APP);
   }
 
   /** 页面通过 window.SystemBars 读取安全区、同步系统栏图标明暗。 */
@@ -792,10 +813,10 @@ public class MainActivity extends BridgeActivity {
       runOnUiThread(() -> applyIconTheme(dark));
     }
 
-    /** 卡通应用图标插件：切换桌面图标别名，「default」恢复默认图标 */
+    /** 卡通应用图标插件：记录目标图标，返回桌面进入 onStop 后再真正切换 */
     @JavascriptInterface
     public void setAppIcon(String icon) {
-      runOnUiThread(() -> applyAppIcon(icon));
+      runOnUiThread(() -> pendingAppIcon = icon);
     }
 
     /** 页面里 window.open 打不开外部链接，交给系统浏览器 */

@@ -404,6 +404,47 @@
   gap: 8px;
 }
 
+/* 卡通应用图标：四个候选图标横排，选中项用品牌色描边 */
+.appIconGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.appIconOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.appIconSelected {
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.appIconImage {
+  width: 48px;
+  height: 48px;
+  border-radius: 26%;
+  object-fit: cover;
+}
+
+.appIconName {
+  font-size: 0.75rem;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 .pluginEmpty {
   display: flex;
   flex: 1;

@@ -1,6 +1,7 @@
 import { translate } from '../i18n/index.js'
 import { showToast } from '../components/base/toastState.js'
 import { isTauri } from './platform.js'
+import { syncAppIconWithNative } from './appIcons.js'
 
 /** MainActivity 注入的原生桥接，只有 Android 上有 */
 type SystemBarsBridge = {
@@ -19,6 +20,8 @@ type SystemBarsBridge = {
   saveDocument?: (sourcePath: string, name: string) => void
   /** 由原生直接发起系统相机（卓易通等兼容层要靠原生发起才会映射到相机） */
   takePhoto?: () => void
+  /** 切换桌面图标的 activity-alias；「default」恢复默认图标 */
+  setAppIcon?: (icon: string) => void
 }
 
 type Insets = { top: number; bottom: number }
@@ -153,4 +156,6 @@ export const setupSystemBars = () => {
   document.documentElement.dataset.nativeInsets = ''
   const { top, bottom } = parseInsets(systemBars.getInsets())
   applySystemInsets(top, bottom)
+  // 按插件设置校准桌面图标（系统本身会记住 alias 状态，这里兜底纠偏）
+  syncAppIconWithNative()
 }

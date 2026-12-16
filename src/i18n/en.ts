@@ -12,7 +12,8 @@ export const en = {
   chatModeFlash: 'Fast',
   chatModePro: 'Expert',
   chatModeFlashHint: 'For everyday conversations, quick responses',
-  chatModeProHint: 'Good at complex questions; no document parsing, image recognition, or web search',
+  chatModeProHint:
+    'Good at complex questions; no document parsing, image recognition, or web search',
   contentCaveat: 'AI-generated, for reference only',
   imagePreview: 'View image',
   fileOpenFailed: 'Unable to open this file with the default app',
@@ -191,12 +192,15 @@ export const en = {
   pluginMemoryProfileTitle: 'Current profile',
   pluginMemoryCopyProfile: 'Copy profile',
   pluginMemoryProfileEmpty: 'No memory profile about you yet.',
-  pluginMemoryProfileIntro: 'A global memory profile consolidated by DeepSeek, so it knows you better the more you chat.',
+  pluginMemoryProfileIntro:
+    'A global memory profile consolidated by DeepSeek, so it knows you better the more you chat.',
   pluginMemoryNotesTitle: 'Notes',
   pluginMemoryNotesEmpty: 'No notes written by you yet.',
-  pluginMemoryNotesIntro: 'Notes you write to correct that profile are answered one by one at the next consolidation.',
+  pluginMemoryNotesIntro:
+    'Notes you write to correct that profile are answered one by one at the next consolidation.',
   pluginMemoryClearConfirmTitle: 'Clear all memory?',
-  pluginMemoryClearConfirmDescription: 'The profile and all notes will be deleted, and this cannot be undone.',
+  pluginMemoryClearConfirmDescription:
+    'The profile and all notes will be deleted, and this cannot be undone.',
   pluginMemoryClearConfirm: 'Clear memory',
   pluginMemoryNotePlaceholder: 'For example: I moved from Shanghai to Hangzhou.',
   pluginMemoryNoteAdd: 'Add note',
@@ -219,6 +223,9 @@ export const en = {
 
   pluginSectionBuiltin: 'Built-in plugins',
   pluginSectionCommunity: 'Unofficial plugins',
+  pluginAppIconLabel: 'Cartoon app icon',
+  pluginAppIconDescription:
+    'Swap the launcher icon for a cartoon look. Android app only; some devices refresh the icon after returning to the home screen.',
   pluginCommunityEmpty:
     'No unofficial plugins yet. Unofficial plugins are bundled at build time as community plugins; runtime installation is not supported.',
   updateSettingLabel: 'Software version',

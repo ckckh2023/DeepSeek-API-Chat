@@ -18,7 +18,8 @@ if (existsSync(androidManifest)) {
     }
     source = source.replace(
       /(\s*)<application/,
-      (_match, whitespace) => `${whitespace}<uses-permission android:name="${permission}" />${whitespace}<application`
+      (_match, whitespace) =>
+        `${whitespace}<uses-permission android:name="${permission}" />${whitespace}<application`
     )
   }
   writeFileSync(androidManifest, source)
@@ -31,6 +32,111 @@ if (existsSync(androidIcons) && existsSync(androidRes)) {
   cpSync(androidIcons, androidRes, { recursive: true })
 }
 
+// 卡通应用图标：每个候选图标一个 activity-alias，与前端 src/app/appIcons.ts 的 id 一一对应。
+// MainActivity 不直接持有 LAUNCHER 入口：禁用正在运行的 Activity 会让最近任务失效，
+// 而别名只是入口不是实际组件，禁用别名不影响运行中的 MainActivity。
+const appIconAliases = [
+  { alias: '.IconDefault', icon: '@mipmap/ic_launcher', enabled: true },
+  { alias: '.IconDeepSeek', icon: '@mipmap/ic_icon_deepseek' },
+  { alias: '.IconGpt', icon: '@mipmap/ic_icon_gpt' },
+  { alias: '.IconGemini', icon: '@mipmap/ic_icon_gemini' },
+  { alias: '.IconDoubao', icon: '@mipmap/ic_icon_doubao' },
+]
+
+if (existsSync(androidManifest)) {
+  let source = readFileSync(androidManifest, 'utf8')
+  if (!source.includes('android:name=".IconDefault"')) {
+    // 把 MainActivity 的 LAUNCHER 入口挪给别名
+    source = source.replace(
+      /\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN" \/>\s*<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>/,
+      ''
+    )
+    const aliases = appIconAliases
+      .map(
+        ({ alias, icon, enabled }) => `
+        <activity-alias
+            android:name="${alias}"
+            android:enabled="${enabled === true}"
+            android:exported="true"
+            android:icon="${icon}"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>`
+      )
+      .join('')
+    // 别名与 MainActivity 平级，插到 </activity> 之后，不能留在 activity 内部
+    source = source.replace(/<\/activity>/, `</activity>${aliases}`)
+    writeFileSync(androidManifest, source)
+  }
+}
+
+// 卡通应用图标：assets/icons 下的 webp 生成各密度 mipmap。
+// 自适应图标前景用满幅原图、背景取整图平均色，圆形遮罩下边缘不会露白。
+// 文件名与 manifest 里 alias 的 android:icon 一一对应（ic_icon_{id}）。
+const appIconSources = [
+  { id: 'deepseek', file: 'DeepSeek-icon.webp' },
+  { id: 'gpt', file: 'GPT-icon.webp' },
+  { id: 'gemini', file: 'Gemini-icon.webp' },
+  { id: 'doubao', file: 'Doubao-icon.webp' },
+]
+// 普通图标 48dp、自适应前景画布 108dp，按密度换算像素
+const appIconDensities = [
+  { dir: 'mipmap-mdpi', icon: 48, foreground: 108 },
+  { dir: 'mipmap-hdpi', icon: 72, foreground: 162 },
+  { dir: 'mipmap-xhdpi', icon: 96, foreground: 216 },
+  { dir: 'mipmap-xxhdpi', icon: 144, foreground: 324 },
+  { dir: 'mipmap-xxxhdpi', icon: 192, foreground: 432 },
+]
+
+if (existsSync(androidRes)) {
+  const { default: sharp } = await import('sharp')
+  const colors = []
+  for (const { id, file } of appIconSources) {
+    const source = join('assets/icons', file)
+    if (!existsSync(source)) {
+      continue
+    }
+    const { data } = await sharp(source).resize(1, 1).raw().toBuffer({ resolveWithObject: true })
+    const hex = (value) => value.toString(16).padStart(2, '0')
+    colors.push(
+      `  <color name="ic_icon_${id}_background">#${hex(data[0])}${hex(data[1])}${hex(data[2])}</color>`
+    )
+    for (const { dir, icon, foreground } of appIconDensities) {
+      const outDir = join(androidRes, dir)
+      mkdirSync(outDir, { recursive: true })
+      await sharp(source)
+        .resize(icon, icon)
+        .png()
+        .toFile(join(outDir, `ic_icon_${id}.png`))
+      await sharp(source)
+        .resize(foreground, foreground)
+        .png()
+        .toFile(join(outDir, `ic_icon_${id}_foreground.png`))
+    }
+    mkdirSync(join(androidRes, 'mipmap-anydpi-v26'), { recursive: true })
+    writeFileSync(
+      join(androidRes, 'mipmap-anydpi-v26', `ic_icon_${id}.xml`),
+      `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <foreground android:drawable="@mipmap/ic_icon_${id}_foreground"/>
+  <background android:drawable="@color/ic_icon_${id}_background"/>
+</adaptive-icon>
+`
+    )
+  }
+  if (colors.length > 0) {
+    mkdirSync(join(androidRes, 'values'), { recursive: true })
+    writeFileSync(
+      join(androidRes, 'values', 'ic_icon_backgrounds.xml'),
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${colors.join('\n')}\n</resources>\n`
+    )
+  }
+}
+
 // 全面屏适配：声明应用自己处理状态栏与手势条，并把真实安全区交给页面。
 // WebView 的 env(safe-area-inset-*) 在安卓上大多返回 0（尤其是底部导航栏），
 // 所以由原生读出 WindowInsets，通过 SystemBars 接口和 window.__applySystemInsets 下发。
@@ -38,8 +144,10 @@ const mainActivitySource = (packageName) => `package ${packageName};
 
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -100,6 +208,14 @@ public class MainActivity extends BridgeActivity {
   private String pendingPhotoPath = null;
   /** 相机若写进 MediaStore，这里保存 content uri，拍完再复制回缓存并删除媒体记录 */
   private String pendingPhotoUri = null;
+  /** 桌面图标别名：与 manifest 里注入的 activity-alias 一一对应，「default」是默认图标 */
+  private static final String[][] APP_ICON_ALIASES = {
+    {"default", ".IconDefault"},
+    {"deepseek", ".IconDeepSeek"},
+    {"gpt", ".IconGpt"},
+    {"gemini", ".IconGemini"},
+    {"doubao", ".IconDoubao"},
+  };
 
   @Override
   @SuppressWarnings("deprecation")
@@ -619,6 +735,40 @@ public class MainActivity extends BridgeActivity {
     controller.setAppearanceLightNavigationBars(!dark);
   }
 
+  /**
+   * 切换桌面图标：先启用目标别名、再禁用其余，任何时刻桌面都保留一个入口。
+   * DONT_KILL_APP 保证当前进程不被杀；别名不是实际组件，禁用它不影响运行中的 MainActivity。
+   */
+  private void applyAppIcon(String icon) {
+    String target = "default";
+    for (String[] entry : APP_ICON_ALIASES) {
+      if (entry[0].equals(icon)) {
+        target = entry[0];
+      }
+    }
+    for (String[] entry : APP_ICON_ALIASES) {
+      if (entry[0].equals(target)) {
+        setIconAliasEnabled(entry[1], true);
+      }
+    }
+    for (String[] entry : APP_ICON_ALIASES) {
+      if (!entry[0].equals(target)) {
+        setIconAliasEnabled(entry[1], false);
+      }
+    }
+  }
+
+  private void setIconAliasEnabled(String alias, boolean enabled) {
+    ComponentName component = new ComponentName(getPackageName(), getPackageName() + alias);
+    getPackageManager()
+        .setComponentEnabledSetting(
+            component,
+            enabled
+                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP);
+  }
+
   /** 页面通过 window.SystemBars 读取安全区、同步系统栏图标明暗。 */
   public class SystemBars {
 
@@ -635,6 +785,12 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void setDarkIcons(boolean dark) {
       runOnUiThread(() -> applyIconTheme(dark));
+    }
+
+    /** 卡通应用图标插件：切换桌面图标别名，「default」恢复默认图标 */
+    @JavascriptInterface
+    public void setAppIcon(String icon) {
+      runOnUiThread(() -> applyAppIcon(icon));
     }
 
     /** 页面里 window.open 打不开外部链接，交给系统浏览器 */

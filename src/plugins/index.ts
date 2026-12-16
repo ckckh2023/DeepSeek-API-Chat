@@ -7,6 +7,7 @@
  * 宿主只在 src/services/chat/store.ts 组装请求时调用一次 composeSystemPrompt()。
  */
 import type { PluginMessage, PromptPatch, PromptPlugin } from './types.js'
+import { appIconPlugin } from './app-icon/index.js'
 import { customInstructionsPlugin } from './custom-instructions/index.js'
 import { memoryPlugin } from './memory/index.js'
 import { nsfwPlugin } from './nsfw/index.js'
@@ -41,6 +42,7 @@ export const plugins: readonly PromptPlugin[] = [
   purgePlugin,
   customInstructionsPlugin,
   memoryPlugin,
+  appIconPlugin,
 ]
 
 /** 最近一次运行失败记录，供将来的设置页展示；不在控制台打印（项目 lint 禁 no-console） */

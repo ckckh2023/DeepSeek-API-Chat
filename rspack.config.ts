@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rspack/cli'
 import { rspack, type Configuration } from '@rspack/core'
 
-const dev = process.env.NODE_ENV ? process.env.NODE_ENV !== 'production' : process.argv.includes('serve')
+const dev = process.env.NODE_ENV
+  ? process.env.NODE_ENV !== 'production'
+  : process.argv.includes('serve')
 const targets = ['chrome >= 105', 'edge >= 105', 'safari >= 16', 'firefox >= 110']
 const root = path.dirname(fileURLToPath(import.meta.url))
 /** 站点图标源目录，构建时复制到 dist 根目录 */
@@ -73,6 +75,8 @@ export const createConfig = ({
         type: 'javascript/auto',
       },
       { test: /\.(woff2?|ttf)$/, type: 'asset/resource' },
+      // 设置页的卡通图标预览（assets/icons）
+      { test: /\.webp$/, type: 'asset/resource' },
     ],
   },
   plugins: [

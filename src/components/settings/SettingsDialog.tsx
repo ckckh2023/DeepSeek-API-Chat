@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-
   IconCopyOutline16,
   IconDataOutline16,
   IconDownloadOutline16,
@@ -24,7 +23,8 @@ import {
 import type { SessionIndexEntry } from '../../services/chat/history/format.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { ExportProgress } from './ExportProgress.js'
-import { isCapacitor, isTauri } from '../../app/platform.js'
+import { isAndroidApp, isCapacitor, isTauri } from '../../app/platform.js'
+import { applyAppIcon, DEFAULT_APP_ICON, readSelectedAppIcon } from '../../app/appIcons.js'
 import { saveNativeDocument } from '../../app/nativeDocuments.js'
 import { pushBackHandler } from '../../app/backStack.js'
 import { useIsMobile } from '../../app/viewport.js'
@@ -74,6 +74,7 @@ import { Switch } from '../base/Switch.js'
 import { showToast } from '../base/toastState.js'
 import { usePresence } from '../base/usePresence.js'
 import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
+import { AppIconPicker } from './AppIconPicker.js'
 import {
   setHistoryImportProgress,
   useHistoryImportProgress,
@@ -374,7 +375,6 @@ const ThinkingCollapseSetting = () => {
     />
   )
 }
-
 
 const themeOptions: { value: ThemePreference; label: TranslationKey }[] = [
   { value: 'light', label: 'avatarMenuSettingsDialogThemeSelectLightOption' },
@@ -1097,6 +1097,7 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
   const initialText = readConfigText(state?.config) || builtin
   const editable = plugin.ui?.editable === true
   const profileEditor = plugin.ui?.editor === 'profile'
+  const iconPicker = plugin.ui?.iconPicker === true
   const tooltipKey = (plugin.ui?.tooltipKey ?? 'pluginPromptEditNamed') as TranslationKey
   const [profileOpen, setProfileOpen] = useState(false)
   /**
@@ -1107,6 +1108,10 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
    * 停在设置页期间正好被暂停的概率很低，那一点旧值不值得为它引入一套订阅。
    */
   const showPaused = profileEditor && isAutoPaused(readMemoryState().failures)
+  // 换桌面图标只有安卓 App 有这个能力，其它端整行不展示
+  if (iconPicker && !isAndroidApp()) {
+    return null
+  }
   return (
     <>
       <SettingCell
@@ -1128,11 +1133,18 @@ const PluginToggleCell = ({ plugin }: { plugin: PromptPlugin }) => {
             <Switch
               aria-label={label}
               checked={state?.enabled === true}
-              onChange={(enabled) => setPluginEnabled(plugin.name, enabled)}
+              onChange={(enabled) => {
+                setPluginEnabled(plugin.name, enabled)
+                // 开启立即切到上次选中的卡通图标（首次为 DeepSeek），关闭恢复默认图标
+                if (iconPicker) {
+                  applyAppIcon(enabled ? readSelectedAppIcon() : DEFAULT_APP_ICON)
+                }
+              }}
             />
           </div>
         }
       />
+      {iconPicker && state?.enabled === true ? <AppIconPicker /> : null}
       {editable && !profileEditor ? (
         <PluginPromptDialog
           open={editorOpen}
@@ -1392,8 +1404,6 @@ const ImportHistory = ({
   )
 }
 
-
-
 /** 隐藏历史对话：仅高级模式显示入口，关闭后选择继续在列表与数据库层生效。 */
 const HiddenHistorySetting = () => {
   const t = useTranslate()
@@ -1481,9 +1491,8 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
       if (isCapacitor()) {
         // 移动端边生成边写文件：内存里只保留当前会话与一块写缓冲
         const name = historyArchiveFileName()
-        const { createArchiveFileWriter } = await import(
-          '../../services/chat/history/exportFile.js'
-        )
+        const { createArchiveFileWriter } =
+          await import('../../services/chat/history/exportFile.js')
         setProgress({ phase: 'writing', percent: 0 })
         const writer = await createArchiveFileWriter(name)
         const count = await exportHistoryToSink(setProgress, writer.push, ids)

@@ -80,9 +80,10 @@ export const ReplyArea = memo(function ReplyArea({
         step.blocks.at(-1)?.startedAt !== undefined &&
         step.blocks.at(-1)?.endedAt === undefined
     )
-  // 思考完全结束＝整条回答流式结束。边想边搜的搜索/浏览网页等中间态只是思考暂停
-  // （上一个思考块已结束、下一个尚未开始），不能当作思考结束而提前自动折叠。
-  const thinkingFinished = !streaming
+  // 思考完全结束＝正文开始输出（此后不会再有新的思考内容），或整条回复已结束。
+  // 边想边搜的搜索/浏览网页中间态只是思考暂停（上一个思考块已结束、下一个尚未开始），
+  // 此时还没有正文，不能当作思考结束而提前自动折叠。
+  const thinkingFinished = hasResponse || !streaming
   // 三档只影响「当前对话」中思考进行时的展示；重新打开回看的历史消息一律折叠。
   // 「自动折叠思考内容」只控制当前对话思考结束后是否立即收起，不影响历史回看。
   // 用户点过标题后以手动状态为准，手动展开一律完整展示。

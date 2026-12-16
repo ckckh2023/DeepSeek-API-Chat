@@ -12,6 +12,11 @@ const MIN_SCALE = 1
 const MAX_SCALE = 5
 /** 滚轮缩放灵敏度 */
 const WHEEL_STEP = 0.0015
+/** 双击放大的目标倍率 */
+const DOUBLE_TAP_SCALE = 2
+/** 双击判定：两次按下间隔上限（毫秒）与位移上限（像素） */
+const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_DIST = 30
 
 type Transform = { scale: number; x: number; y: number }
 
@@ -60,6 +65,8 @@ export const ImageViewer = () => {
     moved: false,
   })
   const suppressClickRef = useRef(false)
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
+  const transitionTimerRef = useRef(0)
 
   // 关闭后 item 变为 null，退出动画期间仍用最后一次的内容渲染
   useEffect(() => {
@@ -68,14 +75,56 @@ export const ImageViewer = () => {
     }
   }, [item])
 
-  const applyTransform = () => {
+  const applyTransform = (animate = false) => {
     const el = imageRef.current
     if (!el) {
       return
     }
     const { scale, x, y } = transformRef.current
+    if (animate) {
+      // 只有双击切换走过渡动画；拖动 / 滚轮 / 捏合保持即时跟随，避免拖影
+      el.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)'
+      window.clearTimeout(transitionTimerRef.current)
+      transitionTimerRef.current = window.setTimeout(() => {
+        el.style.transition = ''
+      }, 240)
+    } else {
+      window.clearTimeout(transitionTimerRef.current)
+      el.style.transition = 'none'
+    }
     el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`
     el.style.cursor = scale > MIN_SCALE ? 'grab' : 'zoom-in'
+  }
+
+  /** 双击切换：未放大时以点击点为锚点放大到 DOUBLE_TAP_SCALE，已放大时回到 1x 居中 */
+  const toggleZoomAt = (clientX: number, clientY: number) => {
+    const image = imageRef.current
+    if (!image) {
+      return
+    }
+    const prev = transformRef.current
+    if (prev.scale > MIN_SCALE + 0.01) {
+      transformRef.current = { scale: MIN_SCALE, x: 0, y: 0 }
+      applyTransform(true)
+      return
+    }
+    const rect = image.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) {
+      return
+    }
+    const nextScale = Math.min(DOUBLE_TAP_SCALE, MAX_SCALE)
+    // transform-origin 为 0 0 且先 translate 后 scale：rect.left - x 即未变换的布局左边界，
+    // 由此反推点击点在图片内的原始坐标，放大后让该点仍停在光标下
+    const baseLeft = rect.left - prev.x
+    const baseTop = rect.top - prev.y
+    const contentX = (clientX - baseLeft - prev.x) / prev.scale
+    const contentY = (clientY - baseTop - prev.y) / prev.scale
+    transformRef.current = {
+      scale: nextScale,
+      x: clientX - baseLeft - contentX * nextScale,
+      y: clientY - baseTop - contentY * nextScale,
+    }
+    applyTransform(true)
   }
 
   // 换图或关闭时回到 1x 居中
@@ -150,6 +199,22 @@ export const ImageViewer = () => {
     return () => overlay.removeEventListener('wheel', onWheel)
   }, [mounted])
 
+  // 双击缩放由 pointer 手势自行处理，这里挡掉浏览器 / WebView 原生双击缩放
+  useEffect(() => {
+    if (!mounted) {
+      return
+    }
+    const overlay = overlayRef.current
+    if (!overlay) {
+      return
+    }
+    const onDblClick = (event: Event) => {
+      event.preventDefault()
+    }
+    overlay.addEventListener('dblclick', onDblClick, { passive: false })
+    return () => overlay.removeEventListener('dblclick', onDblClick)
+  }, [mounted])
+
   const beginPinch = () => {
     const image = imageRef.current
     const points = [...pointersRef.current.values()]
@@ -174,6 +239,20 @@ export const ImageViewer = () => {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) {
+      return
+    }
+    // 双击缩放：两次按下间隔与位移都在阈值内视为双击（自己判定以覆盖触屏与鼠标）
+    const now = performance.now()
+    const last = lastTapRef.current
+    const doubled =
+      now - last.time < DOUBLE_TAP_MS &&
+      Math.hypot(event.clientX - last.x, event.clientY - last.y) < DOUBLE_TAP_DIST
+    lastTapRef.current = { time: now, x: event.clientX, y: event.clientY }
+    if (doubled) {
+      // 复位，避免第三击再次判定为双击
+      lastTapRef.current = { time: 0, x: 0, y: 0 }
+      toggleZoomAt(event.clientX, event.clientY)
+      gestureRef.current.moved = false
       return
     }
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })

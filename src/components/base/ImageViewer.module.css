@@ -40,6 +40,8 @@
   user-select: none;
   -webkit-user-drag: none;
   -webkit-touch-callout: none;
+  /* 双击缩放交给组件自身处理，禁掉浏览器 / WebView 的原生双击缩放 */
+  touch-action: none;
 }
 
 .overlay .close {
@@ -48,7 +50,7 @@
   top: calc(12px + env(safe-area-inset-top));
   right: calc(12px + env(safe-area-inset-right));
   color: #fff;
-  background-color: transparent;
+  background-color: rgba(255, 255, 255, 0.2);
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.6));
 }
 
@@ -60,7 +62,7 @@
 
 .overlay .close:hover:not(:disabled),
 .overlay .close:active:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: rgba(255, 255, 255, 0.32);
 }
 
 .overlay .close svg {

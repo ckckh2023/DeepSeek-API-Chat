@@ -2,7 +2,7 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react
 import { createPortal } from 'react-dom'
 import { pushBackHandler } from '../../app/backStack.js'
 import { useTranslate } from '../../i18n/index.js'
-import { IconCameraOutline20, IconFileOutline20, IconPhotoOutline20 } from '../base/icons.js'
+import { IconCameraOutline20, IconFolderOutline20, IconPhotoOutline20 } from '../base/icons.js'
 import { usePresence } from '../base/usePresence.js'
 import styles from './AttachmentSheet.module.css'
 
@@ -171,7 +171,7 @@ export const AttachmentSheet = ({
   const options = [
     { source: 'camera', label: t('attachmentCamera'), icon: <IconCameraOutline20 /> },
     { source: 'album', label: t('attachmentAlbum'), icon: <IconPhotoOutline20 /> },
-    { source: 'files', label: t('attachmentFiles'), icon: <IconFileOutline20 /> },
+    { source: 'files', label: t('attachmentFiles'), icon: <IconFolderOutline20 /> },
   ] as const
 
   return createPortal(

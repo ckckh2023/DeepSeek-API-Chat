@@ -770,16 +770,17 @@ export const IconPhotoOutline20 = () => (
   </svg>
 )
 
-/** 文件：加宽的折角文档轮廓，细线风格，颜色跟随 currentColor */
-export const IconFileOutline20 = () => (
+/** 文件夹：与相机、相册图标等大小的横向文件夹轮廓，内部中间偏上有一段不接外框的短横线，细线风格，颜色跟随 currentColor */
+export const IconFolderOutline20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
-      d="M4.5 3.6c0-.6.5-1.1 1.1-1.1h5.3l4.6 4.6v9.2c0 .6-.5 1.1-1.1 1.1H5.6c-.6 0-1.1-.5-1.1-1.1z"
+      d="M3.2 14.4V6.8a1.4 1.4 0 0 1 1.4-1.4h2.9l2 1.4h6.1a1.4 1.4 0 0 1 1.4 1.4v6.2a1.4 1.4 0 0 1-1.4 1.4H4.6a1.4 1.4 0 0 1-1.4-1.4z"
       stroke="currentColor"
       strokeWidth={1.4}
       strokeLinejoin="round"
+      strokeLinecap="round"
     />
-    <path d="M10.9 2.7v4.4h4.6" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+    <path d="M6.8 9.2H13.2" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
   </svg>
 )
 

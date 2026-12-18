@@ -90,6 +90,9 @@ export const useMobileViewport = (enabled: boolean) => {
     let animationFrame = 0
     // 键盘弹起只会让视口变矮，保留没弹键盘时的最大高度，非主输入框聚焦时用它锁住页面
     let restingHeight = Math.round(viewport.height)
+    // 布局视口初值：键盘用 resizes-content（安卓 Chrome 网页）或原生 resize WebView 时，
+    // innerHeight 会随键盘一起变小；用它区分「可见区已被缩到键盘上方」和「键盘只是覆盖在页面上」。
+    let restingLayoutHeight = Math.round(window.innerHeight)
     let restingWidth = Math.round(window.innerWidth)
 
     const reset = () => {
@@ -117,6 +120,7 @@ export const useMobileViewport = (enabled: boolean) => {
         // 横竖屏切换后旧的最大高度失效，按新视口重新记录
         restingWidth = width
         restingHeight = height
+        restingLayoutHeight = Math.round(window.innerHeight)
       }
       // 键盘只为底部主输入框弹出时页面才跟随缩小；编辑消息、搜索框、重命名框、设置项
       // 等非主输入框一获得焦点就立即锁在整屏高度，键盘动画全程页面都不缩，
@@ -131,13 +135,31 @@ export const useMobileViewport = (enabled: boolean) => {
         frame.style.setProperty('--app-keyboard-cover', `${Math.max(0, restingHeight - height)}px`)
         return
       }
-      // 焦点在输入框且视口明显变矮才算键盘弹起；页面已经贴到键盘顶部，
-      // 底部那 34px 的 home indicator 留白要收掉，否则键盘上方会多出一条空白
-      markKeyboardOpen(isTextEntry() && restingHeight - height > KEYBOARD_MIN_INSET)
+      // 判断键盘是否弹起：视觉视口变矮，或布局视口被浏览器（interactive-widget=resizes-content）
+      // / 原生 WebView resize 直接缩小，都算键盘弹起。
+      const layoutHeight = Math.round(window.innerHeight)
+      const layoutShrunk = restingLayoutHeight - layoutHeight > KEYBOARD_MIN_INSET
+      const keyboardOpen = isTextEntry() && (restingHeight - height > KEYBOARD_MIN_INSET || layoutShrunk)
+      // 页面已经贴到键盘顶部，底部那 34px 的 home indicator 留白要收掉，否则键盘上方会多出一条空白
+      markKeyboardOpen(keyboardOpen)
       restingHeight = Math.max(restingHeight, height)
-      frame.style.setProperty('--app-viewport-height', `${height}px`)
-      frame.style.setProperty('--app-viewport-top', `${Math.round(viewport.offsetTop)}px`)
+      restingLayoutHeight = Math.max(restingLayoutHeight, layoutHeight)
       frame.style.removeProperty('--app-keyboard-cover')
+      if (!keyboardOpen) {
+        // 无键盘：交回 100dvh 自然跟随，避免把地址栏伸缩时的瞬时高度固化到 .frame 上
+        frame.style.removeProperty('--app-viewport-height')
+        frame.style.removeProperty('--app-viewport-top')
+      } else if (layoutShrunk) {
+        // 布局视口已被浏览器缩到键盘上方（安卓 Chrome 网页 resizes-content，或原生 resize WebView），
+        // 此时 100dvh 已经等于可见高度；再用 visualViewport 覆盖反而会让 .frame 变矮，
+        // 输入框被抬到键盘上方而中间留出空白。这里直接交给 100dvh。
+        frame.style.removeProperty('--app-viewport-height')
+        frame.style.removeProperty('--app-viewport-top')
+      } else {
+        // overlay 键盘（如 iOS Safari）：布局视口不缩，只有视觉视口变矮，手动把 .frame 收到键盘上方
+        frame.style.setProperty('--app-viewport-height', `${height}px`)
+        frame.style.setProperty('--app-viewport-top', `${Math.round(viewport.offsetTop)}px`)
+      }
     }
     const schedule = () => {
       cancelAnimationFrame(animationFrame)

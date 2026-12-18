@@ -774,13 +774,13 @@ export const IconPhotoOutline20 = () => (
 export const IconFolderOutline20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
-      d="M3 15V5.6a1.4 1.4 0 0 1 1.4-1.4h2.9l2 1.4h6.3a1.4 1.4 0 0 1 1.4 1.4v8a1.4 1.4 0 0 1-1.4 1.4H4.4a1.4 1.4 0 0 1-1.4-1.4z"
+      d="M3 15V6a1.4 1.4 0 0 1 1.4-1.4h2.9l2 1.4h6.3a1.4 1.4 0 0 1 1.4 1.4v7.6a1.4 1.4 0 0 1-1.4 1.4H4.4a1.4 1.4 0 0 1-1.4-1.4z"
       stroke="currentColor"
       strokeWidth={1.4}
       strokeLinejoin="round"
       strokeLinecap="round"
     />
-    <path d="M6.8 9.2H13.2" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
+    <path d="M6.8 8.8H13.2" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
   </svg>
 )
 

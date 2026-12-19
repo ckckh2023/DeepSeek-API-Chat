@@ -31,7 +31,7 @@ pnpm dev
 pnpm build
 ```
 
-产物位于 `dist/`，可部署到静态服务器，也可直接打开 `dist/index.html`。
+产物位于 `dist/`，可部署到静态页面服务器，也可直接打开 `dist/index.html`。
 
 ## 打包桌面端、Android 与 iOS
 
@@ -39,44 +39,18 @@ pnpm build
 
 - [desktop.yml](.github/workflows/desktop.yml)：Windows 与 Linux 安装包。
 - [macos.yml](.github/workflows/macos.yml)：macOS 通用 dmg。
-- [android.yml](.github/workflows/android.yml)：debug 与 release APK，配置四个签名 secret 后即可生成签名包。
+- [android.yml](.github/workflows/android.yml)：debug 与 release APK，配置四个签名 secret 后会自动生成签名包。
 - [ios.yml](.github/workflows/ios.yml)：未签名 IPA，需自行用爱思助手等工具签名后安装。
 
 ## 数据与存储
 
 API Key 和设置保存在浏览器 localStorage，会话及附件原件保存在 IndexedDB，本地数据按浏览器用户配置和站点源（origin）隔离。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
 
-设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部本地会话和附件；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
+聊天记录导入导出使用 DeepSeek 兼容格式。导入会在确认并校验成功后替换全部本地会话和附件；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
 
 ## 开发
 
-| 命令          | 用途                |
-| ------------- | ------------------- |
-| `pnpm dev`    | 启动开发服务器      |
-| `pnpm build`  | 构建到 `dist/`      |
-| `pnpm test`   | 运行单元测试        |
-| `pnpm type`   | TypeScript 类型检查 |
-| `pnpm lint`   | oxlint 检查         |
-| `pnpm format` | oxfmt 格式化        |
-
-[rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
-
-聊天默认使用 `deepseek-flash`，切换到专家模式后使用 `deepseek-v4-pro`，均通过 Anthropic 兼容的 Messages / Files API 通信；语音使用 ASR / TTS 接口。请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力。附件实际支持的格式以服务端校验为准。
-
-```text
-src/
-  app/                 应用布局、主题与全局样式
-  components/          聊天、设置、Markdown 等界面组件
-  i18n/                中英文文案
-  plugins/             插件注册、提示词组合与内置插件
-  services/
-    api/               API 请求、SSE 与协议类型
-    chat/              会话、消息分支、本地存储与历史导入导出
-    markdown/          Markdown 解析、代码高亮与图表
-    speech/            录音与朗读
-  utils/               通用工具
-  vendor/              打包进仓库的第三方运行时（marked）
-```
+开发均使用 `pnpm` 包管理器；聊天默认使用 `deepseek-flash`，切换到专家模式后使用 `deepseek-v4-pro`，均通过 Anthropic 兼容的 Messages / Files API 通信；语音使用 ASR / TTS 接口。请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力，可参考[官方文档](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion/)。附件实际支持的格式以服务端校验为准。
 
 ## 许可证
 

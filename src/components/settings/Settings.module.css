@@ -304,7 +304,10 @@
   .content {
     padding-top: 24px;
     padding-left: 0;
-    padding-bottom: var(--safe-bottom);
+    /* 底部留白 = 原有 24px 呼吸 + 系统手势条安全区：加在可滚动的 .content 上，
+       通用/数据/插件三个分组滚动到底时最后一项都不会被小白条盖住。
+       父层 .dialog 的底部内边距是卡片普通留白、不含安全区，两者互不重复。 */
+    padding-bottom: calc(24px + var(--safe-bottom));
   }
 
   .text {

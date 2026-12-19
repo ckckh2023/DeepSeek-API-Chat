@@ -171,6 +171,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     }, 400)
   }
   const startThinkLongPress = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    // 阻止按钮抢走输入框焦点，否则键盘会收起、输入框跟着下沉
+    event.preventDefault()
     if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
       return
     }
@@ -443,6 +445,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               )
             : null}
           <Tooltip content={t(proMode ? 'proSearchDisabledTooltip' : 'deactivatedSearchTooltip')}>
+            {/* 阻止按钮抢走输入框焦点，否则键盘收起、输入框下沉 */}
             <button
               type="button"
               className={clsx(styles.toggle, search && !proMode && styles.selected)}
@@ -450,6 +453,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               aria-pressed={!proMode && search}
               disabled={proMode}
               onClick={() => setSearch(!search)}
+              onPointerDown={(event) => event.preventDefault()}
             >
               <IconGlobeLanguageOutline14 />
               <span className={styles.toggleLabel}>{t('search')}</span>

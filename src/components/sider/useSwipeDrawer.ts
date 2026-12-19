@@ -44,6 +44,18 @@ const isSwipeBlocked = (target: Element | null) =>
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
+/**
+ * 收起底部主输入框的键盘：键盘弹起时输入框被顶到键盘上方，
+ * 右滑唤出对话列表前先让它落回底部，免得输入框浮在抽屉与键盘之间。
+ * 只处理底部主输入框（data-chat-input），搜索框、重命名框等不受影响。
+ */
+const dismissMainInputKeyboard = () => {
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.closest('[data-chat-input]') !== null) {
+    active.blur()
+  }
+}
+
 /** 与 CSS 的 300px / calc(100vw - 48px) 一致；抽屉已挂载时直接量实际宽度 */
 const drawerWidth = () => {
   const drawer = document.querySelector('[data-mobile-sider]')
@@ -147,6 +159,10 @@ export const useSwipeDrawer = (enabled: boolean) => {
           return
         }
         horizontal = true
+        // 关闭态右滑拉出抽屉时，若输入框正被键盘顶着，先收起键盘让它落下再唤出列表
+        if (!openedAtStart) {
+          dismissMainInputKeyboard()
+        }
       }
       if (event.cancelable) {
         event.preventDefault()

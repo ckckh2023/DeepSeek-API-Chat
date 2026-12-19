@@ -25,11 +25,8 @@
   border-radius: 999px;
   background-color: var(--dsw-static-neutral-bluish-00);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  transform: translateX(var(--nav-drag-x, 0px));
-  will-change: transform;
-  transition:
-    left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* 仅点击切换：指示块由 left 过渡平滑滑到选中档，不再跟手拖动 */
+  transition: left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 
   [data-ds-dark-theme] & {
     border-color: rgba(255, 255, 255, 0.06);

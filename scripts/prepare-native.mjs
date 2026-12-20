@@ -1182,6 +1182,10 @@ public class ReplyKeepAliveService extends Service {
             .setContentIntent(contentIntent)
             .setCategory(
                 ongoing ? NotificationCompat.CATEGORY_PROGRESS : NotificationCompat.CATEGORY_STATUS);
+    if (!ongoing) {
+      // 回复完成通知展示 30 秒后由系统自动清除
+      builder.setTimeoutAfter(30_000);
+    }
     return builder.build();
   }
 

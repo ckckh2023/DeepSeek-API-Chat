@@ -22,6 +22,10 @@ type SystemBarsBridge = {
   takePhoto?: () => void
   /** 切换桌面图标的 activity-alias；「default」恢复默认图标 */
   setAppIcon?: (icon: string) => void
+  /** 回复开始：启动前台服务保活，退后台时进程不被冻结 */
+  startReply?: () => void
+  /** 回复结束：把通知切成「回复完成」并停止前台服务 */
+  finishReply?: () => void
 }
 
 type Insets = { top: number; bottom: number }

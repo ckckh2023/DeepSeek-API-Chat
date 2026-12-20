@@ -126,8 +126,9 @@ private func disableWebInputAccessory() {
   }
 
 
-  // 卡通应用图标：页面通过 window.webkit.messageHandlers.appIcon 发来图标 id。
-  // 用系统 setAlternateIconName 切换；iOS 会显示自己的确认弹窗，不能静默切换。
+  // 卡通应用图标 + 回复保活：页面通过 window.webkit.messageHandlers 发消息。
+  // 图标用 setAlternateIconName 切换；回复保活用于进后台后申请 background task，
+  // 在系统允许的约 30 秒内让流式请求继续，超时由系统挂起（iOS 不允许无限后台）。
   if (!appDelegate.includes('registerAppIconHandler')) {
     const anchor = /^([\t ]*)disableWebInputAccessory\(\)[\t ]*$/m
 
@@ -142,7 +143,12 @@ private func disableWebInputAccessory() {
     appDelegate = appDelegate.replace('import Capacitor', 'import Capacitor\nimport WebKit')
     appDelegate = appDelegate.replace(
       'var window: UIWindow?',
-      'var window: UIWindow?\n\n    private var appIconHandlerRegistered = false'
+      `var window: UIWindow?
+
+    private var appIconHandlerRegistered = false
+    private var replyKeepAliveActive = false
+    private var replyBackgroundTask: UIBackgroundTaskIdentifier = .invalid
+    private var replyKeepAliveObserved = false`
     )
     appDelegate = appDelegate.replace(
       /(func applicationDidBecomeActive\([^\n]+\) \{\r?\n)/,
@@ -156,10 +162,16 @@ extension AppDelegate: WKScriptMessageHandler {
               let controller = window?.rootViewController as? CAPBridgeViewController,
               let webView = controller.webView else { return }
         webView.configuration.userContentController.add(self, name: "appIcon")
+        webView.configuration.userContentController.add(self, name: "replyKeepAlive")
         appIconHandlerRegistered = true
+        observeReplyKeepAlive()
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "replyKeepAlive" {
+            handleReplyKeepAlive(message.body as? String)
+            return
+        }
         guard message.name == "appIcon", let icon = message.body as? String else { return }
         let alternateIcons = [
             "deepseek": "AppIconDeepSeek",
@@ -175,6 +187,60 @@ extension AppDelegate: WKScriptMessageHandler {
                 NSLog("Failed to change app icon: %@", error.localizedDescription)
             }
         }
+    }
+
+    /// 记录回复状态；进后台时申请 background task，争取约 30 秒执行时间。
+    private func handleReplyKeepAlive(_ action: String?) {
+        switch action {
+        case "start":
+            replyKeepAliveActive = true
+            if UIApplication.shared.applicationState == .background {
+                beginReplyBackgroundTask()
+            }
+        case "finish":
+            replyKeepAliveActive = false
+            endReplyBackgroundTask()
+        default:
+            break
+        }
+    }
+
+    private func observeReplyKeepAlive() {
+        guard !replyKeepAliveObserved else { return }
+        replyKeepAliveObserved = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(onReplyKeepAliveEnterBackground),
+            name: UIApplication.didEnterBackgroundNotification,
+            object: nil)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(onReplyKeepAliveEnterForeground),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil)
+    }
+
+    @objc private func onReplyKeepAliveEnterBackground() {
+        guard replyKeepAliveActive else { return }
+        beginReplyBackgroundTask()
+    }
+
+    @objc private func onReplyKeepAliveEnterForeground() {
+        endReplyBackgroundTask()
+    }
+
+    private func beginReplyBackgroundTask() {
+        guard replyBackgroundTask == .invalid else { return }
+        replyBackgroundTask =
+            UIApplication.shared.beginBackgroundTask(withName: "replyKeepAlive") { [weak self] in
+                self?.endReplyBackgroundTask()
+            }
+    }
+
+    private func endReplyBackgroundTask() {
+        guard replyBackgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(replyBackgroundTask)
+        replyBackgroundTask = .invalid
     }
 }
 `

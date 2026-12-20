@@ -4,6 +4,7 @@ import { prunePinnedSessions, reloadPinnedSessions, removePinnedSession } from '
 import { setHiddenHistoryMode, useHiddenHistory, type HiddenHistoryMode } from '../hiddenHistory.js'
 import { useBackupQueue } from '../backupQueue.js'
 import { ApiError, streamMessage } from '../api/client.js'
+import { finishReplyKeepAlive, startReplyKeepAlive } from '../../app/replyKeepAlive.js'
 import { composeSystemPrompt } from '../../plugins/index.js'
 import type { CreateMessageRequest } from '../api/types.js'
 import { currentChatModel, supportsChatExtras } from '../chatMode.js'
@@ -1300,6 +1301,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   streamFlushes.set(sessionId, flush)
 
   try {
+    startReplyKeepAlive()
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
       let preparing = true
@@ -1416,6 +1418,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       }
     }
   } finally {
+    finishReplyKeepAlive()
     titleRequests.delete(controller)
     streamFlushes.delete(sessionId)
     cancelAnimationFrame(frame)

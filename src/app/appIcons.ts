@@ -7,10 +7,12 @@ import { useSettings } from '../services/settings.js'
 
 declare global {
   interface Window {
-    /** iOS WKWebView 原生消息入口，由 AppDelegate 注册 appIcon handler */
+    /** iOS WKWebView 原生消息入口，由 AppDelegate 注册 appIcon / replyKeepAlive handler */
     webkit?: {
       messageHandlers?: {
         appIcon?: { postMessage: (icon: string) => void }
+        /** 回复保活：start / finish */
+        replyKeepAlive?: { postMessage: (body: string) => void }
       }
     }
   }

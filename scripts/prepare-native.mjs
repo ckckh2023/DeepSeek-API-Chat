@@ -5,9 +5,15 @@ const androidManifest = 'android/app/src/main/AndroidManifest.xml'
 // RECORD_AUDIO：麦克风录音；MODIFY_AUDIO_SETTINGS：Capacitor 处理 WebView 的
 // AUDIO_CAPTURE 权限请求时会一并申请，缺了它 request.grant 永远不会发生，
 // getUserMedia 会一直报 NotAllowedError（即使系统设置里已允许麦克风）。
+// 回复保活：FOREGROUND_SERVICE + FOREGROUND_SERVICE_DATA_SYNC 才能起 dataSync 前台服务；
+// POST_NOTIFICATIONS 用于 Android 13+ 显示常驻通知；WAKE_LOCK 防止 CPU 休眠导致流式请求中断。
 const androidPermissions = [
   'android.permission.RECORD_AUDIO',
   'android.permission.MODIFY_AUDIO_SETTINGS',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.WAKE_LOCK',
 ]
 
 if (existsSync(androidManifest)) {
@@ -72,6 +78,22 @@ if (existsSync(androidManifest)) {
       .join('')
     // 别名与 MainActivity 平级，插到 </activity> 之后，不能留在 activity 内部
     source = source.replace(/<\/activity>/, `</activity>${aliases}`)
+    writeFileSync(androidManifest, source)
+  }
+}
+
+// 回复保活前台服务声明：dataSync 类型让进程在前台运行，退后台不会被 Cached Apps Freezer 冻结。
+if (existsSync(androidManifest)) {
+  let source = readFileSync(androidManifest, 'utf8')
+  if (!source.includes('ReplyKeepAliveService')) {
+    source = source.replace(
+      /([\t ]*)<\/application>/,
+      (_match, indent) => `${indent}    <service
+${indent}        android:name=".ReplyKeepAliveService"
+${indent}        android:exported="false"
+${indent}        android:foregroundServiceType="dataSync" />
+${indent}</application>`
+    )
     writeFileSync(androidManifest, source)
   }
 }
@@ -216,6 +238,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -252,6 +275,8 @@ public class MainActivity extends BridgeActivity {
   private static final int REQUEST_SAVE_DOCUMENT = 0x4d32;
   /** 原生拍照（系统相机）的请求码 */
   private static final int REQUEST_TAKE_PHOTO = 0x4d33;
+  /** 通知权限请求码（Android 13+ 常驻通知需要运行时授权） */
+  private static final int REQUEST_NOTIFICATIONS = 0x4d34;
   /** 选中的文件先复制到应用缓存，页面读成 Blob 后立即删掉 */
   private static final String ATTACHMENT_CACHE_DIR = "attachments";
   /** 导出时待复制的缓存 ZIP 路径，用户选定保存位置后由它复制过去 */
@@ -1001,6 +1026,192 @@ public class MainActivity extends BridgeActivity {
             }
           });
     }
+
+    /** 回复开始：启动前台服务，退后台时进程不被冻结，流式请求不会中断。 */
+    @JavascriptInterface
+    public void startReply() {
+      runOnUiThread(
+          () -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    != PackageManager.PERMISSION_GRANTED) {
+              requestPermissions(
+                  new String[] {"android.permission.POST_NOTIFICATIONS"}, REQUEST_NOTIFICATIONS);
+            }
+            Intent intent = new Intent(MainActivity.this, ReplyKeepAliveService.class);
+            intent.setAction(ReplyKeepAliveService.ACTION_START);
+            try {
+              ContextCompat.startForegroundService(MainActivity.this, intent);
+            } catch (Exception ignored) {
+              // 极少数 ROM 限制后台启动前台服务；失败时退化为普通保活，不影响聊天
+            }
+          });
+    }
+
+    /** 回复结束：把通知切成「回复完成」并停止前台服务，进程可被正常回收。 */
+    @JavascriptInterface
+    public void finishReply() {
+      runOnUiThread(
+          () -> {
+            Intent intent = new Intent(MainActivity.this, ReplyKeepAliveService.class);
+            intent.setAction(ReplyKeepAliveService.ACTION_FINISH);
+            try {
+              startService(intent);
+            } catch (Exception ignored) {
+              // 服务未在运行时忽略
+            }
+          });
+    }
+  }
+}
+`
+
+// 回复保活前台服务：仅在「正在生成回复」期间常驻，退后台时进程不被冻结。
+// 通知只有两种状态：回复中（不可清除）/ 回复完成（可清除、点击回到应用）。
+const replyKeepAliveServiceSource = (packageName) => `package ${packageName};
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+
+/**
+ * 回复保活前台服务：dataSync 类型让进程在前台运行，避免退到后台后被
+ * Cached Apps Freezer 冻结而中断流式请求。生成结束即降级为「回复完成」通知并停止。
+ */
+public class ReplyKeepAliveService extends Service {
+
+  public static final String ACTION_START = "com.deepseek.api.chat.action.REPLY_START";
+  public static final String ACTION_FINISH = "com.deepseek.api.chat.action.REPLY_FINISH";
+
+  private static final String CHANNEL_ID = "reply_keep_alive";
+  private static final int NOTIFICATION_ID = 0x5e11;
+  private static final int FOREGROUND_TYPE =
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+          ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+          : 0;
+
+  private PowerManager.WakeLock wakeLock;
+
+  @Override
+  public IBinder onBind(Intent intent) {
+    return null;
+  }
+
+  @Override
+  public int onStartCommand(Intent intent, int flags, int startId) {
+    String action = intent == null ? null : intent.getAction();
+    if (ACTION_FINISH.equals(action)) {
+      finishToDone();
+      return START_NOT_STICKY;
+    }
+    startOngoing();
+    return START_NOT_STICKY;
+  }
+
+  private void startOngoing() {
+    ensureChannel();
+    Notification notification = buildNotification("正在回复", "DeepSeek 正在生成回复，请稍候...", true);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, FOREGROUND_TYPE);
+    } else {
+      startForeground(NOTIFICATION_ID, notification);
+    }
+    acquireWakeLock();
+  }
+
+  private void finishToDone() {
+    Notification done = buildNotification("回复完成", "回复已生成，点击查看", false);
+    NotificationManager manager =
+        (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+    if (manager != null) {
+      manager.notify(NOTIFICATION_ID, done);
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      stopForeground(STOP_FOREGROUND_DETACH);
+    } else {
+      stopForeground(false);
+    }
+    releaseWakeLock();
+    stopSelf();
+  }
+
+  private void ensureChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return;
+    }
+    NotificationManager manager =
+        (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+    if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) {
+      return;
+    }
+    NotificationChannel channel =
+        new NotificationChannel(CHANNEL_ID, "回复状态", NotificationManager.IMPORTANCE_LOW);
+    channel.setDescription("后台生成回复时保持连接");
+    channel.setShowBadge(false);
+    manager.createNotificationChannel(channel);
+  }
+
+  private Notification buildNotification(String title, String text, boolean ongoing) {
+    Intent launch = new Intent(this, MainActivity.class);
+    launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    int piFlags =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+            ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            : PendingIntent.FLAG_UPDATE_CURRENT;
+    PendingIntent contentIntent = PendingIntent.getActivity(this, 0, launch, piFlags);
+    NotificationCompat.Builder builder =
+        new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
+            .setShowWhen(false)
+            .setContentIntent(contentIntent)
+            .setCategory(
+                ongoing ? NotificationCompat.CATEGORY_PROGRESS : NotificationCompat.CATEGORY_STATUS);
+    return builder.build();
+  }
+
+  private void acquireWakeLock() {
+    if (wakeLock != null) {
+      return;
+    }
+    PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+    if (power == null) {
+      return;
+    }
+    wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "deepseek:reply");
+    wakeLock.setReferenceCounted(false);
+    wakeLock.acquire();
+  }
+
+  private void releaseWakeLock() {
+    if (wakeLock == null) {
+      return;
+    }
+    if (wakeLock.isHeld()) {
+      wakeLock.release();
+    }
+    wakeLock = null;
+  }
+
+  @Override
+  public void onDestroy() {
+    releaseWakeLock();
+    super.onDestroy();
   }
 }
 `
@@ -1014,6 +1225,10 @@ if (existsSync(androidBuildGradle)) {
     const activityDir = join('android/app/src/main/java', ...packageName.split('.'))
     mkdirSync(activityDir, { recursive: true })
     writeFileSync(join(activityDir, 'MainActivity.java'), mainActivitySource(packageName))
+    writeFileSync(
+      join(activityDir, 'ReplyKeepAliveService.java'),
+      replyKeepAliveServiceSource(packageName)
+    )
   }
 }
 

@@ -29,19 +29,7 @@
   margin-left: 113px;
 }
 
-/* 桌面端模式切换固定在对话区右上角，不随消息滚动 */
-.modeAnchor {
-  position: absolute;
-  top: 21px;
-  right: 18px;
-  z-index: 20;
-  display: flex;
-}
-
-/* Windows 无边框桌面版：右上角被窗口三按钮占用，模式切换左移让位（三按钮 3×46=138px） */
-.withWindowControls {
-  right: 150px;
-}
+/* 桌面端模式切换放在标题右侧，随标题行一起排列 */
 
 .inputContainer {
   position: sticky;

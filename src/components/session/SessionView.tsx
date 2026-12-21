@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useIsMobile } from '../../app/viewport.js'
-import { isWindowsTauri } from '../../app/platform.js'
+
 import { useTranslate } from '../../i18n/index.js'
 import type { Session } from '../../services/chat/types.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
@@ -27,16 +27,12 @@ export const SessionView = ({
       {isMobile ? (
         <MobileHeader title={title} extra={<SessionModeSwitcher />} />
       ) : (
-        <>
-          <div className={styles.header}>
-            <div className={clsx(styles.title, siderCollapsed && styles.withCollapsedSider)}>
-              {title}
-            </div>
+        <div className={styles.header}>
+          <div className={clsx(styles.title, siderCollapsed && styles.withCollapsedSider)}>
+            {title}
           </div>
-          <div className={clsx(styles.modeAnchor, isWindowsTauri() && styles.withWindowControls)}>
-            <SessionModeSwitcher />
-          </div>
-        </>
+          <SessionModeSwitcher />
+        </div>
       )}
       <MessageList
         key={session.id}

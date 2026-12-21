@@ -1,0 +1,62 @@
+/* 顶部透明拖拽带：不占位、不遮挡内容布局，仅承接窗口拖动 */
+.dragRegion {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  z-index: 5;
+}
+
+/* 右上角三按钮：叠在界面右上角内容之上，位于拖拽带之上以便点击 */
+.controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  height: 32px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: default;
+  transition:
+    background-color 0.1s ease,
+    color 0.1s ease;
+}
+
+.control:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.control:active {
+  background-color: var(--dsw-alias-interactive-bg-active);
+}
+
+.control svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+
+/* 关闭按钮沿用 Windows 原生悬停红 */
+.close:hover {
+  background-color: #e81123;
+  color: #ffffff;
+}
+
+.close:active {
+  background-color: #f1707a;
+  color: #ffffff;
+}

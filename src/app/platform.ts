@@ -4,6 +4,13 @@ import { Capacitor } from '@capacitor/core'
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
 /**
+ * Windows 桌面版 Tauri：窗口以无边框方式创建（decorations:false），
+ * 由前端自绘标题栏与最小化 / 最大化 / 关闭按钮。仅这一端需要渲染 WindowTitleBar。
+ */
+export const isWindowsTauri = () =>
+  isTauri() && typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
+
+/**
  * Capacitor 原生 App（安卓 / iOS）。
  * 注意：@capacitor/core 的 web runtime 也会注入 window.Capacitor，
  * 只判断 'Capacitor' in window 会把 pnpm dev 的网页版误判成 App，

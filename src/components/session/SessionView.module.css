@@ -38,6 +38,11 @@
   display: flex;
 }
 
+/* Windows 无边框桌面版：右上角被窗口三按钮占用，模式切换左移让位（三按钮 3×46=138px） */
+.withWindowControls {
+  right: 150px;
+}
+
 .inputContainer {
   position: sticky;
   bottom: 0;

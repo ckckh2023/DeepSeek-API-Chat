@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useIsMobile } from '../../app/viewport.js'
+import { isWindowsTauri } from '../../app/platform.js'
 import { useTranslate } from '../../i18n/index.js'
 import type { Session } from '../../services/chat/types.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
@@ -32,7 +33,7 @@ export const SessionView = ({
               {title}
             </div>
           </div>
-          <div className={styles.modeAnchor}>
+          <div className={clsx(styles.modeAnchor, isWindowsTauri() && styles.withWindowControls)}>
             <SessionModeSwitcher />
           </div>
         </>

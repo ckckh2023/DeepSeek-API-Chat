@@ -9,7 +9,7 @@ import {
   usePreventPageScroll,
   usePreventZoom,
 } from './viewport.js'
-import { isCapacitor } from './platform.js'
+import { isCapacitor, isWindowsTauri } from './platform.js'
 import { setupSystemBars } from './systemBars.js'
 import { setupNativeDocuments } from './nativeDocuments.js'
 import { setupUpdateCheck } from '../services/update.js'
@@ -42,11 +42,14 @@ import { MobileSider, Sider } from '../components/sider/Sider.js'
 import { useSwipeDrawer } from '../components/sider/useSwipeDrawer.js'
 import { setupSystemBack } from './systemBack.js'
 import { setupMemoryAuto } from '../services/memory/run.js'
+import { WindowFrameControls } from '../components/desktop/WindowFrameControls.js'
 import styles from './App.module.css'
 
 export const App = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
+  // Windows 无边框桌面版：在界面右上角融合最小化 / 最大化 / 关闭按钮
+  const showWindowControls = isWindowsTauri()
   const locale = useSettings((state) => state.locale)
   const ttsAutoPlay = useSettings((state) => state.ttsAutoPlay)
   // 移动端侧边栏以独立抽屉管理开合状态
@@ -129,6 +132,7 @@ export const App = () => {
       <div ref={frameRef} className={clsx(styles.frame, 'app-frame')}>
         {isMobile ? <MobileSider /> : <Sider collapsed={siderCollapsed} />}
         <main className={styles.main}>
+          {showWindowControls ? <WindowFrameControls /> : null}
           {saveError ? (
             <div className={styles.saveError} role="alert">
               <span>{t('sessionSaveFailed')}</span>

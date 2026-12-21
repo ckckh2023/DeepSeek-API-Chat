@@ -47,6 +47,8 @@ export const WindowFrameControls = () => {
   const showNativeMenu = isWindowsTauri()
 
   useEffect(() => {
+    // 订阅用的是本组件的窗口实例；放在 effect 内，避免把每次渲染的引用当依赖
+    const appWindow = getCurrentWindow()
     let active = true
     let unlisten: (() => void) | undefined
     const sync = () => {

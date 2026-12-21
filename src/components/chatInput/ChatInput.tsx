@@ -20,7 +20,7 @@ import {
 } from '../base/icons.js'
 import { setSearch, setThinking, setThinkingEffort, useSettings } from '../../services/settings.js'
 import { useChatMode } from '../../services/chatMode.js'
-import { isAndroidApp } from '../../app/platform.js'
+import { isAndroidApp, isIOSApp } from '../../app/platform.js'
 import { stopMessageEdits, useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -80,6 +80,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const isMobile = useIsMobile()
   // 只有安卓 App 用三入口面板；iOS 的 input 自带系统三菜单，网页版保持直接选文件
   const nativeAttach = isAndroidApp()
+  // iOS 是系统固定菜单，点附件时不该先失焦把输入框带下去；
+  // 安卓是自制面板从底部上浮，必须先收键盘再弹，否则面板会被键盘顶住
+  const keepFocusOnAttach = isIOSApp()
   // 移动端右滑拉出对话列表时，附件面板要立刻让位，不能停在抽屉上面
   const siderActive = useMobileSider((state) => state.open || state.progress > 0)
   const search = useSettings((state) => state.search)
@@ -476,12 +479,15 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               }}
             />
           )}
+          {/* 仅 iOS 阻止按钮抢焦点：系统固定菜单弹出前输入框不应先下沉；
+              安卓走自制面板，保留先收键盘再上浮的行为 */}
           <IconButton
             size="m"
             tone="primary"
             icon={<IconPaperclipOutline16 />}
             tooltip={t('uploadFile')}
             disabled={importingHistory}
+            onPointerDown={keepFocusOnAttach ? (event) => event.preventDefault() : undefined}
             onClick={() => {
               if (!ensureApiKey()) {
                 return

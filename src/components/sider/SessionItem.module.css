@@ -50,6 +50,28 @@
   line-height: calc(18px * var(--chat-font-scale));
 }
 
+/* 正在生成回复的会话：贴在最左侧的小转圈，绝对定位在 10px 左内边距里，不挤压标题 */
+.statusSpinner {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  border-top-color: var(--dsw-alias-brand-primary);
+  border-radius: 50%;
+  animation: statusSpin 0.8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes statusSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* 勾选圈常驻在行内，非多选时收缩为零；进入多选展开、退出收缩，
    标题跟着 flex 布局平滑右移 / 左移，两个方向都有过渡 */
 .check {

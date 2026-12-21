@@ -11,7 +11,7 @@ import {
   IconPinOutline16,
   IconTrashOutline16,
 } from '../base/icons.js'
-import { renameSession, selectSession } from '../../services/chat/store.js'
+import { renameSession, selectSession, useChatStore } from '../../services/chat/store.js'
 import { togglePinnedSession } from '../../services/chat/pinned.js'
 import { useSettings } from '../../services/settings.js'
 import type { SessionSummary } from '../../services/chat/types.js'
@@ -46,6 +46,8 @@ export const SessionItem = memo(function SessionItem({
   const isMobile = useIsMobile()
   // 移动端 / 小屏是否显示三点按钮（默认关，用长按 / 右键）
   const showSessionMenuButton = useSettings((state) => state.showSessionMenuButton)
+  // 该会话正在生成回复：侧栏最左侧显示转圈，切到别的对话也能看出哪条还在跑
+  const generating = useChatStore((state) => Object.hasOwn(state.streaming, session.id))
   const [editing, setEditing] = useState(false)
   // 三点菜单（桌面，或移动端打开开关后）是否打开：打开期间保持该行高亮
   const [dotsMenuOpen, setDotsMenuOpen] = useState(false)
@@ -188,6 +190,8 @@ export const SessionItem = memo(function SessionItem({
           </>
         )}
       </span>
+      {/* 生成中的会话在最左侧显示转圈；绝对定位不占布局，标题不会跟着跳 */}
+      {!multi && generating ? <span className={styles.statusSpinner} aria-hidden="true" /> : null}
       <div className={styles.title}>{displayTitle}</div>
       {multi ? null : isMobile && !showSessionMenuButton ? (
         <ContextMenu

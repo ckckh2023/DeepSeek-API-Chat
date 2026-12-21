@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { pushBackHandler } from '../../app/backStack.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { IconCloseOutline16 } from './icons.js'
@@ -86,9 +87,18 @@ export const Modal = ({
       }
     }
     document.addEventListener('keydown', onKeyDown)
+    // 安卓返回键与 Esc / 点遮罩同语义：先关最上层弹窗。
+    // dismissible 为 false 时吞掉这次返回，避免穿透关掉下面的抽屉 / 设置。
+    // 调用方自己注册的处理器会在本组件之后注册、位于栈顶，因此仍然优先。
+    const removeBackHandler = pushBackHandler(() => {
+      if (dismissibleRef.current) {
+        onCloseRef.current()
+      }
+    })
     return () => {
       openModals.splice(openModals.indexOf(token), 1)
       document.removeEventListener('keydown', onKeyDown)
+      removeBackHandler()
     }
   }, [])
 

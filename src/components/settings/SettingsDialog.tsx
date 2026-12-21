@@ -12,6 +12,7 @@ import {
 } from '../base/icons.js'
 import {
   BackupError,
+  backupErrorReason,
   clearHistory,
   exportHistory,
   exportHistoryToSink,
@@ -51,7 +52,7 @@ import {
   type ThemePreference,
   type ThinkingCollapse,
 } from '../../services/settings.js'
-import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { plugins, type PluginPreset, type PromptPlugin } from '../../plugins/index.js'
 import { renderProfileSections } from '../../plugins/memory/prompt.js'
 import {
@@ -77,8 +78,11 @@ import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
 import { AppIconDialog } from './AppIconDialog.js'
 import {
   setHistoryImportProgress,
+  setHistoryImportStatus,
   useHistoryImportProgress,
+  useHistoryImportState,
   type HistoryImportProgress,
+  type SettingStatus as Status,
 } from './historyImportState.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { ImportDialog } from './ImportDialog.js'
@@ -566,9 +570,6 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
   )
 }
 
-/** `reason` 为失败原因的文案 key，展示时按当前语言翻译后填入 `message` 参数。 */
-type Status = (TranslationMessage & { error?: boolean; reason?: TranslationKey }) | null
-
 /** 导出失败附带原因：预期的错误用对应文案作原因，其他错误用错误信息。 */
 const errorStatus = (key: TranslationKey, error: unknown): Status => ({
   key,
@@ -577,6 +578,17 @@ const errorStatus = (key: TranslationKey, error: unknown): Status => ({
     : { params: { message: error instanceof Error ? error.message : String(error) } }),
   error: true,
 })
+
+/**
+ * 导入失败：备份损坏 / 版本过新沿用 BackupError 的具体文案，
+ * 本地空间不足单独提示；归类不了才回落到「重新导出」的通用文案。
+ */
+const importErrorStatus = (error: unknown): Status => {
+  const reason = backupErrorReason(error)
+  return reason
+    ? { key: 'historyImportFailedWithReason', reason, error: true }
+    : { key: 'historyImportFailed', error: true }
+}
 
 /** 插件正文的字符上限，只限制 UI 输入 */
 const PLUGIN_PROMPT_LIMIT = 4000
@@ -1270,7 +1282,9 @@ const useHistoryImport = () => {
   const [entries, setEntries] = useState<SessionSummary[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [parsing, setParsing] = useState(false)
-  const [status, setStatus] = useState<Status>(null)
+  // 结果放全局 store：关闭设置后任务结束，重新打开仍能看到成功/失败原因
+  const status = useHistoryImportState((state) => state.status)
+  const setStatus = setHistoryImportStatus
   const importing = useRef(false)
 
   // 选中 ZIP 后先解析会话清单：成功才打开选择弹窗，失败直接提示。
@@ -1289,8 +1303,8 @@ const useHistoryImport = () => {
       }
       setFile(picked)
       setEntries(list.map(archiveEntryToSummary))
-    } catch {
-      setStatus({ key: 'historyImportFailed', error: true })
+    } catch (error) {
+      setStatus(importErrorStatus(error))
     } finally {
       setParsing(false)
       setHistoryImportProgress(null)
@@ -1327,8 +1341,8 @@ const useHistoryImport = () => {
         key: imported === 1 ? 'historyImportedOne' : 'historyImported',
         params: { count: imported },
       })
-    } catch {
-      setStatus({ key: 'historyImportFailed', error: true })
+    } catch (error) {
+      setStatus(importErrorStatus(error))
     } finally {
       importing.current = false
       setBusy(false)
@@ -1362,8 +1376,8 @@ const useHistoryImport = () => {
         'append'
       )
       setStatus(appendStatus(imported, skipped))
-    } catch {
-      setStatus({ key: 'historyImportFailed', error: true })
+    } catch (error) {
+      setStatus(importErrorStatus(error))
     } finally {
       importing.current = false
       setBusy(false)

@@ -310,6 +310,8 @@ export const zh = {
   historyImported: '已导入 {count} 个对话',
   historyImportFailed:
     '文件导入失败，可能是文件格式错误或使用了旧版的对话导出 ZIP 文件，请前往 DeepSeek 重新导出历史对话文件后再次导入。',
+  historyImportFailedWithReason: '导入失败：{message}',
+  historyImportQuotaExceeded: '本地存储空间不足，请清理部分对话或释放磁盘空间后重试',
   importEntry: '导入历史和分享对话',
   importEntryDescription: '导入 DeepSeek 导出的历史备份，或导入他人分享的对话链接。',
   importDialogTitle: '导入对话',

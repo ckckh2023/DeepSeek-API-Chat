@@ -6,7 +6,7 @@ import type { SessionIndexEntry } from './history/format.js'
 import { appendHistory, replaceHistory, useChatStore } from './store.js'
 import type { Session } from './types.js'
 
-export { BackupError } from './history/errors.js'
+export { BackupError, backupErrorReason } from './history/errors.js'
 
 /** 导出进度：收集会话、打包 ZIP，最后交给系统保存 */
 export type HistoryExportProgress = ExportArchiveProgress | { phase: 'saving' }

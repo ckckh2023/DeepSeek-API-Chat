@@ -327,6 +327,9 @@ export const en = {
   historyImported: 'Imported {count} chats',
   historyImportFailed:
     'File import failed. The file format may be invalid, or the ZIP file may use an older chat export format. Please export your chat history from DeepSeek again and retry the import.',
+  historyImportFailedWithReason: 'Import failed: {message}',
+  historyImportQuotaExceeded:
+    'Not enough local storage. Free up disk space or delete some chats and try again.',
   importEntry: 'Import history and shared chats',
   importEntryDescription: 'Import a DeepSeek history export, or a chat someone shared with you.',
   importDialogTitle: 'Import chats',

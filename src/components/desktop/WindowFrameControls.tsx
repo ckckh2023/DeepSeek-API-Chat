@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import clsx from 'clsx'
+import { isWindowsTauri } from '../../app/platform.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './WindowFrameControls.module.css'
 
@@ -41,6 +43,8 @@ export const WindowFrameControls = () => {
   const t = useTranslate()
   const appWindow = getCurrentWindow()
   const [maximized, setMaximized] = useState(false)
+  // 右键拖拽区弹系统窗口菜单：仅 Windows 有（Linux 走 compositor，无对应实现，返回空操作）
+  const showNativeMenu = isWindowsTauri()
 
   useEffect(() => {
     let active = true
@@ -70,7 +74,18 @@ export const WindowFrameControls = () => {
   return (
     <>
       {/* 顶部透明拖拽带：覆盖界面最上方一条，负责拖动窗口；交互元素（如模式切换）z-index 更高可正常点击 */}
-      <div className={styles.dragRegion} data-tauri-drag-region />
+      <div
+        className={styles.dragRegion}
+        data-tauri-drag-region
+        onContextMenu={
+          showNativeMenu
+            ? (e) => {
+                e.preventDefault()
+                void invoke('show_window_menu').catch(() => {})
+              }
+            : undefined
+        }
+      />
       <div className={styles.controls}>
         <button
           type="button"

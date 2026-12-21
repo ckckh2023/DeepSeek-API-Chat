@@ -1,9 +1,61 @@
 #[cfg(target_os = "linux")]
 use tauri::Manager;
 
+/// Windows：无边框窗口拖拽区右键时，弹出系统窗口菜单（还原 / 移动 / 大小 / 最小化 / 最大化 / 关闭）。
+/// 用 raw-window-handle 取 HWND，再经 windows-sys 调 Win32，避免与 Tauri 内部 windows crate 版本耦合。
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn show_window_menu(window: tauri::WebviewWindow) -> Result<(), String> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Foundation::{HWND, POINT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, GetSystemMenu, PostMessageW, SetForegroundWindow, TrackPopupMenu,
+        TPM_LEFTALIGN, TPM_RETURNCMD, TPM_TOPALIGN, WM_SYSCOMMAND,
+    };
+
+    let handle = window.window_handle().map_err(|e| e.to_string())?;
+    let hwnd = match handle.as_raw() {
+        RawWindowHandle::Win32(h) => h.hwnd.get(),
+        _ => return Ok(()),
+    };
+
+    unsafe {
+        let hwnd = hwnd as HWND;
+        let hmenu = GetSystemMenu(hwnd, 0);
+        if hmenu as isize == 0 {
+            return Ok(());
+        }
+        let mut pt = POINT { x: 0, y: 0 };
+        let _ = GetCursorPos(&mut pt);
+        let _ = SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenu(
+            hmenu,
+            TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN,
+            pt.x,
+            pt.y,
+            0,
+            hwnd,
+            std::ptr::null(),
+        );
+        // cmd 为用户点选的菜单项命令，0 表示点了菜单外部取消
+        if cmd != 0 {
+            let _ = PostMessageW(hwnd, WM_SYSCOMMAND, cmd as usize, 0);
+        }
+    }
+    Ok(())
+}
+
+/// 非 Windows：无系统菜单实现，空操作（前端也只在 Windows 才调用）。
+#[cfg(not(target_os = "windows"))]
+#[tauri::command]
+fn show_window_menu(_window: tauri::WebviewWindow) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![show_window_menu])
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())

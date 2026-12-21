@@ -54,7 +54,21 @@ fn show_window_menu(_window: tauri::WebviewWindow) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    // 单实例：再次点击快捷方式/重复启动时，不新开窗口，而是还原并聚焦已有窗口，然后本实例退出。
+    // 该插件必须作为最先注册的插件（早于其它 plugin）。
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        use tauri::Manager;
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }));
+
+    builder
         .invoke_handler(tauri::generate_handler![show_window_menu])
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())

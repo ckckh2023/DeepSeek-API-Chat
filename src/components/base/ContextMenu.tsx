@@ -1,4 +1,5 @@
-import { useRef, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
+import { pushBackHandler } from '../../app/backStack.js'
 import { useAnchoredPosition, useDismiss } from './anchored.js'
 import { usePresence } from './usePresence.js'
 import { MenuPanel, type MenuOption } from './Menu.js'
@@ -34,6 +35,15 @@ export const ContextMenu = ({
   // 点浮层以外关闭（锚点即列表项本身，点它会顺带关闭再走正常的点击选中）
   useDismiss(open, [floatingRef], onClose)
   const { mounted, visible } = usePresence(open)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    if (!mounted) {
+      return
+    }
+    // 安卓返回键先关菜单；退出动画期间继续拦截，避免把下面的抽屉 / 设置一起关掉
+    return pushBackHandler(() => onCloseRef.current())
+  }, [mounted])
   // 收起动画期间沿用最后的位置，避免菜单一边淡出一边跑回视口左上角
   const lastPosition = useRef(position)
   if (position) {

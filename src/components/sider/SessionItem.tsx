@@ -190,7 +190,7 @@ export const SessionItem = memo(function SessionItem({
           </>
         )}
       </span>
-      {/* 生成中的会话在最左侧显示转圈；绝对定位不占布局，标题不会跟着跳 */}
+      {/* 生成中的会话在最左侧显示转圈，占独立宽度，标题整体右移 */}
       {!multi && generating ? <span className={styles.statusSpinner} aria-hidden="true" /> : null}
       <div className={styles.title}>{displayTitle}</div>
       {multi ? null : isMobile && !showSessionMenuButton ? (

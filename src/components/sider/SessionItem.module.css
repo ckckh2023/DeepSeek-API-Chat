@@ -50,15 +50,14 @@
   line-height: calc(18px * var(--chat-font-scale));
 }
 
-/* 正在生成回复的会话：贴在最左侧的小转圈，绝对定位在 10px 左内边距里，不挤压标题 */
+/* 正在生成回复的会话：贴在最左侧的转圈，宽度略小于标题字号，
+   并留出独立占位，标题整体右移，不压在图标上 */
 .statusSpinner {
-  position: absolute;
-  left: 2px;
-  top: 50%;
+  flex-shrink: 0;
   box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  margin-top: -4px;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: calc(6px * var(--chat-font-scale));
   border: 1.5px solid var(--dsw-alias-border-l2);
   border-top-color: var(--dsw-alias-brand-primary);
   border-radius: 50%;

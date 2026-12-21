@@ -5,10 +5,20 @@ export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS
 
 /**
  * Windows 桌面版 Tauri：窗口以无边框方式创建（decorations:false），
- * 由前端自绘标题栏与最小化 / 最大化 / 关闭按钮。仅这一端需要渲染 WindowTitleBar。
+ * 由前端在界面右上角渲染最小化 / 最大化 / 关闭按钮（WindowFrameControls）。
  */
 export const isWindowsTauri = () =>
   isTauri() && typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
+
+/**
+ * Linux 桌面版 Tauri（GNOME / KDE）：同样以无边框方式创建窗口，复用右上角三按钮与顶部拖拽带。
+ * 注意排除 Android —— 安卓 WebView 的 UA 里也带 "Linux"。
+ */
+export const isLinuxTauri = () =>
+  isTauri() &&
+  typeof navigator !== 'undefined' &&
+  /Linux/i.test(navigator.userAgent) &&
+  !/Android/i.test(navigator.userAgent)
 
 /**
  * Capacitor 原生 App（安卓 / iOS）。

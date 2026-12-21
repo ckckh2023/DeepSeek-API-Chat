@@ -9,7 +9,7 @@ import {
   usePreventPageScroll,
   usePreventZoom,
 } from './viewport.js'
-import { isCapacitor, isWindowsTauri } from './platform.js'
+import { isCapacitor, isLinuxTauri, isWindowsTauri } from './platform.js'
 import { setupSystemBars } from './systemBars.js'
 import { setupNativeDocuments } from './nativeDocuments.js'
 import { setupUpdateCheck } from '../services/update.js'
@@ -48,8 +48,8 @@ import styles from './App.module.css'
 export const App = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
-  // Windows 无边框桌面版：在界面右上角融合最小化 / 最大化 / 关闭按钮
-  const showWindowControls = isWindowsTauri()
+  // 无边框桌面版（Windows / Linux）：在界面右上角融合最小化 / 最大化 / 关闭按钮
+  const showWindowControls = isWindowsTauri() || isLinuxTauri()
   const locale = useSettings((state) => state.locale)
   const ttsAutoPlay = useSettings((state) => state.ttsAutoPlay)
   // 移动端侧边栏以独立抽屉管理开合状态

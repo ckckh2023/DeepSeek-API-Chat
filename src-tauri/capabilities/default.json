@@ -24,6 +24,22 @@
       "identifier": "fs:allow-write-file",
       "allow": [{ "path": "$TEMP/**" }]
     },
+    {
+      "identifier": "fs:allow-read-dir",
+      "allow": [{ "path": "$TEMP/**" }]
+    },
+    {
+      "identifier": "fs:allow-stat",
+      "allow": [{ "path": "$TEMP/**" }]
+    },
+    {
+      "identifier": "fs:allow-remove",
+      "allow": [{ "path": "$TEMP/**" }]
+    },
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [{ "path": "$TEMP/**" }]
+    },
     "opener:default",
     {
       "identifier": "opener:allow-open-path",

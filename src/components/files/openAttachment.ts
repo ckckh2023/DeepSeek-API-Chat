@@ -181,23 +181,47 @@ const openWithSystem = async (name: string, blob: Blob, ext: string) => {
   }
 }
 
-/**
- * 消息附件打开入口：txt/md 等文本直接在应用内预览；
- * PDF、Word 等交给系统默认软件；网页版能看 PDF，其余类型下载。
- */
-export const openAttachment = async ({
-  id,
-  name,
-  objectUrl,
-  blob: provided,
-}: {
+/** 同一附件在这个时间窗内的重复点击只算一次（系统应用启动前界面没有反馈，用户容易连点） */
+const OPEN_DEDUPE_MS = 1_500
+/** 去重记录的清理阈值，避免长时间使用后 Map 无限增长 */
+const OPEN_DEDUPE_MAX_ENTRIES = 200
+
+const lastOpenAt = new Map<string, number>()
+const opening = new Set<string>()
+
+/** 返回 false 表示 1.5 秒内已经点过、或上一次还没打开完 */
+const beginOpen = (key: string) => {
+  const now = Date.now()
+  if (opening.has(key) || now - (lastOpenAt.get(key) ?? 0) < OPEN_DEDUPE_MS) {
+    return false
+  }
+  opening.add(key)
+  lastOpenAt.set(key, now)
+  if (lastOpenAt.size > OPEN_DEDUPE_MAX_ENTRIES) {
+    for (const [entry, at] of lastOpenAt) {
+      if (now - at > OPEN_DEDUPE_MS * 40) {
+        lastOpenAt.delete(entry)
+      }
+    }
+  }
+  return true
+}
+
+type OpenAttachmentOptions = {
   id?: string
   name: string
   /** 网页版已生成的 blob 地址，用于 PDF 同步开新标签，避免被当成弹窗拦截 */
   objectUrl?: string | null
   /** 输入框草稿还没写入 IndexedDB 时直接传本地原件 */
   blob?: Blob
-}) => {
+}
+
+const openAttachmentOnce = async ({
+  id,
+  name,
+  objectUrl,
+  blob: provided,
+}: OpenAttachmentOptions) => {
   const ext = getFileExt(name)
   if (isWebApp() && ext === 'pdf' && objectUrl) {
     window.open(objectUrl, '_blank', 'noreferrer')
@@ -220,4 +244,22 @@ export const openAttachment = async ({
     return
   }
   await openWithSystem(name, blob, ext)
+}
+/**
+ * 消息附件打开入口：txt/md 等文本直接在应用内预览；
+ * PDF、Word 等交给系统默认软件；网页版能看 PDF，其余类型下载。
+ *
+ * 同一附件 1.5 秒内只打开一次：双击或手抖连点时，卡片在系统应用弹出前没有反馈，
+ * 不去重会启动两个窗口并写入两份临时文件。
+ */
+export const openAttachment = async (options: OpenAttachmentOptions) => {
+  const key = options.id ? `id:${options.id}` : `name:${options.name}`
+  if (!beginOpen(key)) {
+    return
+  }
+  try {
+    await openAttachmentOnce(options)
+  } finally {
+    opening.delete(key)
+  }
 }

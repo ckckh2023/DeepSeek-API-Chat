@@ -2,7 +2,7 @@ import * as db from '../db.js'
 import type { Session } from '../types.js'
 import { BackupError, fail } from './errors.js'
 import type { SessionIndexEntry } from './format.js'
-import { INDEX_PATH, MANIFEST_PATH, USER_PATH, parseSessionPath, sessionFilesDir } from './paths.js'
+import { INDEX_PATH, MANIFEST_PATH, USER_PATH, parseSessionPath } from './paths.js'
 import { checkManifest, readSessionFile, readSessionIndex } from './schema.js'
 import { toLocalSession } from './toLocal.js'
 import {
@@ -134,7 +134,7 @@ export const importArchive = async (
   const stored = new Map<string, string>()
   let manifest = false
   let index: SessionIndexEntry[] | undefined
-  let currentSessionId: string | undefined
+
 
   const maxSessionBatchCount = 32
   const maxSessionBatchBytes = 2 * 1024 * 1024
@@ -205,7 +205,7 @@ export const importArchive = async (
             fail('backupIncomplete')
           }
           imported.add(sessionId)
-          currentSessionId = sessionId
+
           for (const [imagePath, id] of local.images) {
             images.set(imagePath, id)
           }
@@ -234,16 +234,18 @@ export const importArchive = async (
       } else if (path === INDEX_PATH && !index) {
         index = readSessionIndex(await readJson(entry))
         await flushSessions()
-      } else if (
-        index
-          ? imported.has(/^chat_sessions\/([^/]+)_files\//.exec(path)?.[1] ?? '')
-          : currentSessionId && path.startsWith(sessionFilesDir(currentSessionId))
-      ) {
-        // 没有被引用的条目不保存，引用了但缺失的图片只展示文件名。
-        const id = images.get(path)
-        await (id === undefined ? skipEntry(entry) : saveImage(entry, id))
       } else {
-        fail('backupIncomplete')
+        // 图片条目归属某个会话目录；未勾选会话的图片同样要读完丢弃，不能当作文件损坏。
+        const ownerId = /^chat_sessions\/([^/]+)_files\//.exec(path)?.[1]
+        if (ownerId === undefined) {
+          fail('backupIncomplete')
+        } else if (!imported.has(ownerId)) {
+          await skipEntry(entry)
+        } else {
+          // 没有被引用的条目不保存，引用了但缺失的图片只展示文件名。
+          const id = images.get(path)
+          await (id === undefined ? skipEntry(entry) : saveImage(entry, id))
+        }
       }
     }
   } catch (error) {

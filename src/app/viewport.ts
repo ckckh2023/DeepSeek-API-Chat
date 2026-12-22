@@ -139,7 +139,13 @@ export const useMobileViewport = (enabled: boolean) => {
       // / 原生 WebView resize 直接缩小，都算键盘弹起。
       const layoutHeight = Math.round(window.innerHeight)
       const layoutShrunk = restingLayoutHeight - layoutHeight > KEYBOARD_MIN_INSET
-      const keyboardOpen = isTextEntry() && (restingHeight - height > KEYBOARD_MIN_INSET || layoutShrunk)
+      // 底部主输入框内的功能行按钮（深度思考 / 智能搜索 / 附件）按下时，焦点会从 textarea
+      // 移到按钮上，activeElement 不再是文本输入元素；但键盘仍服务于主输入框、视觉视口也没变高。
+      // 若只按 isTextEntry() 判成「键盘关闭」，会把 .frame 交回 100dvh 整屏高度，输入框随之下沉。
+      // 用 onMainInput 兜底：焦点仍在 [data-chat-input] 区域内就视为键盘仍在服务主输入框。
+      const keyboardOpen =
+        (isTextEntry() || onMainInput) &&
+        (restingHeight - height > KEYBOARD_MIN_INSET || layoutShrunk)
       // 页面已经贴到键盘顶部，底部那 34px 的 home indicator 留白要收掉，否则键盘上方会多出一条空白
       markKeyboardOpen(keyboardOpen)
       restingHeight = Math.max(restingHeight, height)

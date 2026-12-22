@@ -139,13 +139,13 @@ export const useMobileViewport = (enabled: boolean) => {
       // / 原生 WebView resize 直接缩小，都算键盘弹起。
       const layoutHeight = Math.round(window.innerHeight)
       const layoutShrunk = restingLayoutHeight - layoutHeight > KEYBOARD_MIN_INSET
-      // 底部主输入框内的功能行按钮（深度思考 / 智能搜索 / 附件）按下时，焦点会从 textarea
-      // 移到按钮上，activeElement 不再是文本输入元素；但键盘仍服务于主输入框、视觉视口也没变高。
-      // 若只按 isTextEntry() 判成「键盘关闭」，会把 .frame 交回 100dvh 整屏高度，输入框随之下沉。
-      // 用 onMainInput 兜底：焦点仍在 [data-chat-input] 区域内就视为键盘仍在服务主输入框。
-      const keyboardOpen =
-        (isTextEntry() || onMainInput) &&
-        (restingHeight - height > KEYBOARD_MIN_INSET || layoutShrunk)
+      const keyboardShrunk = restingHeight - height > KEYBOARD_MIN_INSET || layoutShrunk
+      // 键盘是否打开以「视觉视口确实变矮」为准，不依赖 activeElement：
+      // ① 点输入框内的功能行按钮（深度思考/智能搜索/附件）时焦点会从 textarea 移到按钮；
+      // ② iOS 切后台再回来时原生键盘还在，但 document.activeElement 可能已丢成 <body>。
+      // 这两种情况按 isTextEntry()/onMainInput 都会误判成「键盘关闭」，把 .frame 交回整屏、输入框下沉。
+      // 上面的「非主输入框文本聚焦」分支已提前 return，所以这里视口变矮即可认定为主输入框键盘。
+      const keyboardOpen = keyboardShrunk && !(isTextEntry() && !onMainInput)
       // 页面已经贴到键盘顶部，底部那 34px 的 home indicator 留白要收掉，否则键盘上方会多出一条空白
       markKeyboardOpen(keyboardOpen)
       restingHeight = Math.max(restingHeight, height)
@@ -173,16 +173,35 @@ export const useMobileViewport = (enabled: boolean) => {
     }
 
 
+    let recoverTimer = 0
+    // 切后台再回来时系统键盘有恢复动画：先重算一次，再延迟校准一次，
+    // 避免读到键盘恢复中间的整屏高度而把输入框判成「无键盘」下沉。
+    const recover = () => {
+      schedule()
+      window.clearTimeout(recoverTimer)
+      recoverTimer = window.setTimeout(schedule, 150)
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        recover()
+      }
+    }
+
     update()
     viewport.addEventListener('resize', schedule)
     viewport.addEventListener('scroll', schedule)
     window.addEventListener('resize', schedule)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pageshow', recover)
     return () => {
 
+      window.clearTimeout(recoverTimer)
       cancelAnimationFrame(animationFrame)
       viewport.removeEventListener('resize', schedule)
       viewport.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pageshow', recover)
       reset()
     }
   }, [enabled])

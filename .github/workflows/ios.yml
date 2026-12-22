@@ -34,7 +34,7 @@ jobs:
 
       # iOS 依赖不进仓库 lockfile，构建时按需安装
       - name: Install Capacitor iOS platform
-        run: pnpm add -D @capacitor/ios@^7.6.10
+        run: pnpm add -D @capacitor/ios@^7.6.10 @capacitor/keyboard@^7.6.10
 
       - name: Build web assets
         run: pnpm build

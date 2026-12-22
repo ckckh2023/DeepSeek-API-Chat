@@ -1,5 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { registerPlugin } from '@capacitor/core'
+import { isIOSApp } from './platform.js'
 
 /** 窄于 768px 按移动端布局 */
 const query = window.matchMedia('not all and (min-width: 768px)')
@@ -25,6 +27,55 @@ const markKeyboardOpen = (open: boolean) => {
     root.dataset.keyboardOpen = ''
   } else {
     delete root.dataset.keyboardOpen
+  }
+}
+
+/** Capacitor Keyboard 插件用到的最小接口（只取 iOS 键盘高度事件） */
+type KeyboardPlugin = {
+  addListener: (
+    event: 'keyboardWillShow' | 'keyboardWillHide',
+    cb: (info: { keyboardHeight: number }) => void
+  ) => Promise<{ remove: () => Promise<void> | void }>
+}
+
+/**
+ * iOS 键盘（KeyBoard 插件配 resize="none"）：WebView 不缩放，键盘以 overlay 覆盖。
+ * 用原生 keyboardWillShow 的 keyboardHeight 即时把 frame 收到键盘上方，配合 CSS 0.24s 过渡
+ * 与系统键盘动画同步——既避免 visualViewport 要等键盘动画结束才更新带来的延迟，
+ * 也避免 resize=native 缩小 WebView 时键盘圆角外侧露出黑底。
+ */
+const setupIOSKeyboard = (frame: HTMLDivElement) => {
+  const Keyboard = registerPlugin<KeyboardPlugin>('Keyboard')
+  const root = document.documentElement
+  root.dataset.iosKeyboardFrame = ''
+  const applyHeight = (info: { keyboardHeight: number }) => {
+    const height = Math.max(0, Math.round(window.innerHeight - info.keyboardHeight))
+    frame.style.setProperty('--app-viewport-height', `${height}px`)
+    frame.style.setProperty('--app-viewport-top', '0px')
+    markKeyboardOpen(true)
+  }
+  const clearHeight = () => {
+    frame.style.removeProperty('--app-viewport-height')
+    frame.style.removeProperty('--app-viewport-top')
+    markKeyboardOpen(false)
+  }
+  let showHandle: { remove: () => Promise<void> | void } | undefined
+  let hideHandle: { remove: () => Promise<void> | void } | undefined
+  void Keyboard.addListener('keyboardWillShow', applyHeight)
+    .then((handle) => {
+      showHandle = handle
+    })
+    .catch(() => {})
+  void Keyboard.addListener('keyboardWillHide', clearHeight)
+    .then((handle) => {
+      hideHandle = handle
+    })
+    .catch(() => {})
+  return () => {
+    delete root.dataset.iosKeyboardFrame
+    void showHandle?.remove()
+    void hideHandle?.remove()
+    clearHeight()
   }
 }
 
@@ -82,8 +133,18 @@ export const useMobileViewport = (enabled: boolean) => {
       return
     }
     const frame = frameRef.current
+    if (!frame) {
+      return
+    }
+    // iOS：KeyBoard 插件 resize="none"，WebView 不缩放、键盘以 overlay 覆盖。
+    // 用原生 keyboardWillShow 的 keyboardHeight 即时把 frame 收到键盘上方：
+    // WebView 背景铺满到屏幕底，键盘圆角外侧是 App 背景色（不再纯黑）；
+    // keyboardWillShow 在键盘动画开始时触发，配合 CSS 过渡与键盘同步（不再延迟）。
+    if (isIOSApp()) {
+      return setupIOSKeyboard(frame)
+    }
     const viewport = window.visualViewport
-    if (!frame || !viewport) {
+    if (!viewport) {
       return
     }
 

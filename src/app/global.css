@@ -77,6 +77,12 @@ body.change-theme *::after {
   html[data-native-insets] .app-frame {
     transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+
+  /* iOS：键盘 overlay（resize=none），frame 高度由 keyboardWillShow 驱动，
+     同样用 0.24s 过渡与系统键盘动画同步 */
+  html[data-ios-keyboard-frame] .app-frame {
+    transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

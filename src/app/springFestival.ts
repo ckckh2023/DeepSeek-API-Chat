@@ -2,7 +2,7 @@
 const SPRING_FESTIVAL: Record<number, readonly [number, number]> = {
   2024: [2, 10],
   2025: [1, 29],
-  2026: [12, 23],
+  2026: [2, 17],
   2027: [2, 6],
   2028: [1, 26],
   2029: [2, 13],

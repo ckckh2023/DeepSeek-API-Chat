@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { useSettings, type ThemePreference } from '../services/settings.js'
 import { syncSystemBarIcons } from './systemBars.js'
+import { isChristmasSeason } from './christmas.js'
+import { isSpringFestivalSeason } from './springFestival.js'
 
 export type Theme = 'light' | 'dark'
 
@@ -63,12 +65,21 @@ const syncTheme = () => {
   }
 }
 
+/** 节日主题（圣诞红/春节红）受「始终使用默认主题」控制：开启后保持默认蓝色主题，忽略节日配色与装饰 */
+const applyFestiveTheme = () => {
+  const useDefaultTheme = useSettings.getState().defaultThemeOnly
+  document.body.classList.toggle('christmas', !useDefaultTheme && isChristmasSeason())
+  document.body.classList.toggle('spring-festival', !useDefaultTheme && isSpringFestivalSeason())
+}
+
 /** 首屏渲染前同步应用一次，之后随主题设置与系统深浅色变化更新 */
 export const setupTheme = () => {
   syncTheme()
+  applyFestiveTheme()
   if (document.readyState !== 'complete') {
     window.addEventListener('load', syncPageBackground, { once: true })
   }
   query.addEventListener('change', syncTheme)
   useSettings.subscribe(syncTheme)
+  useSettings.subscribe(applyFestiveTheme)
 }

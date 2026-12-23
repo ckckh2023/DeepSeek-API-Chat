@@ -156,6 +156,7 @@ export const en = {
   settingsHideVoiceInput: 'Hide voice input button',
   settingsShowMessageTimestamp: 'Show conversation message timestamps',
   settingsShowSessionMenuButton: 'Show conversation list menu button',
+  settingsDefaultThemeOnly: 'Always use the default theme',
 
   settingDialogAsideGeneralOptionLabel: 'General',
   settingDialogAsideDataOptionLabel: 'Data',

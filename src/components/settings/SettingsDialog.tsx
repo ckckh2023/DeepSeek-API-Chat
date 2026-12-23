@@ -39,6 +39,7 @@ import {
   setEnterBehavior,
   setHideReadAloud,
   setHideVoiceInput,
+  setDefaultThemeOnly,
   setLocale,
   setPluginConfig,
   setPluginEnabled,
@@ -474,6 +475,7 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
   const autoCollapseThinking = useSettings((state) => state.autoCollapseThinking)
   const isMobile = useIsMobile()
   const showSessionMenuButton = useSettings((state) => state.showSessionMenuButton)
+  const defaultThemeOnly = useSettings((state) => state.defaultThemeOnly)
   useEffect(() => {
     if (!mounted) {
       return
@@ -550,6 +552,17 @@ const PersonalizationDialog = ({ open, onClose }: { open: boolean; onClose: () =
             aria-label={t('settingsShowMessageTimestamp')}
             checked={showMessageTimestamp}
             onChange={setShowMessageTimestamp}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsDefaultThemeOnly')}
+        status={null}
+        action={
+          <Switch
+            aria-label={t('settingsDefaultThemeOnly')}
+            checked={defaultThemeOnly}
+            onChange={setDefaultThemeOnly}
           />
         }
       />

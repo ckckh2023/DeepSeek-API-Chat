@@ -7,12 +7,14 @@ import { setupExternalLinks } from './app/systemBars.js'
 import { setupDesktopContextMenu } from './app/contextMenu.js'
 import { setupNativeSelection } from './app/nativeSelection.js'
 import { setupTheme } from './app/theme.js'
+
 import { ensureKatex } from './services/markdown/katex.js'
 import './app/theme.css'
 import './app/global.css'
 
 ensureKatex()
 setupTheme()
+
 setupChatFont()
 setupExternalLinks()
 setupDesktopContextMenu()

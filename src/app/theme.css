@@ -297,3 +297,51 @@ body {
 
   --dsw-font-xs-13: var(--fw-normal) 0.8125rem/1.25rem var(--dsw-font-family);
 }
+/* 圣诞主题：以 12/25 为中心的三天启用（见 app/christmas.ts），把品牌主色换成圣诞红 */
+body.christmas {
+  --dsw-alias-brand-primary: rgb(200, 16, 46);
+  --dsw-alias-brand-primary-invert: rgb(200, 16, 46);
+  --dsw-alias-brand-text: rgb(200, 16, 46);
+  --dsw-alias-button-primary-hover: rgb(163, 13, 37);
+  --dsw-alias-button-ghost-active-border: rgb(240, 180, 189);
+  --dsw-alias-button-ghost-active-fill: rgb(253, 238, 240);
+  --dsw-alias-button-ghost-active-hover: rgb(251, 221, 225);
+  --dsw-specific-bubble: rgb(253, 238, 240);
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(251, 221, 225);
+}
+
+body[data-ds-dark-theme].christmas {
+  --dsw-alias-brand-primary: rgb(230, 57, 70);
+  --dsw-alias-brand-primary-invert: rgb(255, 255, 255);
+  --dsw-alias-brand-text: rgb(255, 107, 120);
+  --dsw-alias-button-primary-hover: rgb(200, 16, 46);
+  --dsw-alias-button-ghost-active-border: rgb(120, 30, 42);
+  --dsw-alias-button-ghost-active-fill: rgb(60, 20, 26);
+  --dsw-alias-button-ghost-active-hover: rgb(80, 25, 33);
+  --dsw-specific-bubble: rgb(60, 20, 26);
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(70, 24, 31);
+}
+/* 春节主题：除夕到正月初七启用（见 app/springFestival.ts），把品牌主色换成中国红 */
+body.spring-festival {
+  --dsw-alias-brand-primary: rgb(222, 41, 16);
+  --dsw-alias-brand-primary-invert: rgb(222, 41, 16);
+  --dsw-alias-brand-text: rgb(222, 41, 16);
+  --dsw-alias-button-primary-hover: rgb(184, 32, 10);
+  --dsw-alias-button-ghost-active-border: rgb(244, 186, 174);
+  --dsw-alias-button-ghost-active-fill: rgb(255, 238, 232);
+  --dsw-alias-button-ghost-active-hover: rgb(255, 224, 216);
+  --dsw-specific-bubble: rgb(255, 241, 236);
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(255, 232, 226);
+}
+
+body[data-ds-dark-theme].spring-festival {
+  --dsw-alias-brand-primary: rgb(240, 70, 55);
+  --dsw-alias-brand-primary-invert: rgb(255, 255, 255);
+  --dsw-alias-brand-text: rgb(255, 120, 100);
+  --dsw-alias-button-primary-hover: rgb(222, 41, 16);
+  --dsw-alias-button-ghost-active-border: rgb(130, 40, 30);
+  --dsw-alias-button-ghost-active-fill: rgb(70, 22, 15);
+  --dsw-alias-button-ghost-active-hover: rgb(90, 28, 19);
+  --dsw-specific-bubble: rgb(70, 22, 15);
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(80, 26, 18);
+}

@@ -80,7 +80,7 @@
 
 .greetingFuChar {
   position: relative;
-  left: 0.06em;
+  left: 0.02em;
   font-size: 0.78em;
   font-weight: var(--fw-bold);
   color: #ffe066;

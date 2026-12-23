@@ -642,11 +642,19 @@ const PluginTextDialog = ({
   const readRef = useRef(readText)
   readRef.current = readText
   const [text, setText] = useState(() => readRef.current())
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (open) {
       setText(readRef.current())
     }
   }, [open])
+  // 用 preventScroll 聚焦替代 autoFocus：弹窗滑入 + 键盘弹起时，autoFocus 会让浏览器把
+  // 焦点框 scrollIntoView 到可见区，把整页往上滚一下（换不同编辑框又会重新触发）。
+  useEffect(() => {
+    if (mounted) {
+      textareaRef.current?.focus({ preventScroll: true })
+    }
+  }, [mounted])
   if (!mounted) {
     return null
   }
@@ -692,11 +700,11 @@ const PluginTextDialog = ({
         </div>
       ) : null}
       <textarea
+        ref={textareaRef}
         className={styles.pluginTextarea}
         value={text}
         maxLength={limit}
         placeholder={placeholder}
-        autoFocus
         onChange={(event) => setText(event.target.value)}
       />
       <div className={styles.pluginCounter}>

@@ -82,6 +82,8 @@ export const en = {
   searchConversationsPlaceholder: 'Search chat titles and messages',
   searchLoading: 'Loading chat history…',
   searchEmptyHint: 'Type keywords to search chat titles and messages',
+  searchHistory: 'Search history',
+  clearAllSearchHistory: 'Clear all search history',
   searchNoResults: 'No matching chats',
   searchTitleMatch: 'Chat title',
   searchFromYou: 'You',

@@ -8,6 +8,11 @@ import {
   searchConversations,
   type SearchHit,
 } from '../../services/chat/search.js'
+import {
+  clearSearchHistory,
+  recordSearchTerm,
+  useSearchHistory,
+} from '../../services/chat/searchHistory.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconCloseOutline16, IconSearchOutline16 } from '../base/icons.js'
 import { usePresence } from '../base/usePresence.js'
@@ -24,6 +29,7 @@ export const HistorySearch = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const open = useHistorySearch((state) => state.open)
+  const searchTerms = useSearchHistory((state) => state.terms)
   const { mounted, visible } = usePresence(open)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[]>([])
@@ -112,6 +118,7 @@ export const HistorySearch = () => {
   }
 
   const choose = (hit: SearchHit) => {
+    recordSearchTerm(query)
     inputRef.current?.blur()
     chooseSearchHit(hit.sessionId, hit.messageId)
   }
@@ -144,6 +151,12 @@ export const HistorySearch = () => {
               className={styles.input}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  recordSearchTerm(query)
+                }
+              }}
               placeholder={t('searchConversationsPlaceholder')}
               aria-label={t('searchConversationsPlaceholder')}
               autoComplete="off"
@@ -164,7 +177,34 @@ export const HistorySearch = () => {
           {loading ? (
             <div className={styles.state}>{t('searchLoading')}</div>
           ) : !query.trim() ? (
-            <div className={styles.state}>{t('searchEmptyHint')}</div>
+            searchTerms.length === 0 ? (
+              <div className={styles.state}>{t('searchEmptyHint')}</div>
+            ) : (
+              <div className={styles.history}>
+                <div className={styles.historyHeader}>
+                  <div className={styles.historyTitle}>{t('searchHistory')}</div>
+                  <button
+                    type="button"
+                    className={styles.clearHistory}
+                    onClick={clearSearchHistory}
+                  >
+                    {t('clearAllSearchHistory')}
+                  </button>
+                </div>
+                <div className={styles.historyTags}>
+                  {searchTerms.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      className={styles.historyTag}
+                      onClick={() => setQuery(term)}
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
           ) : hits.length === 0 ? (
             <div className={styles.state}>{t('searchNoResults')}</div>
           ) : (

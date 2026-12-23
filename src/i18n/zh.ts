@@ -77,6 +77,8 @@ export const zh = {
   searchConversationsPlaceholder: '搜索对话标题和消息内容',
   searchLoading: '正在加载历史对话…',
   searchEmptyHint: '输入关键词搜索对话标题和消息内容',
+  searchHistory: '搜索历史',
+  clearAllSearchHistory: '清空所有搜索历史',
   searchNoResults: '未找到相关对话',
   searchTitleMatch: '会话标题',
   searchFromYou: '你',

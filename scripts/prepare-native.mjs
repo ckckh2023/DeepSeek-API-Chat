@@ -607,7 +607,7 @@ public class MainActivity extends BridgeActivity {
    * 页面因此不需要拿 100dvh 或 insets 做任何减法，内容位置和 WebView 完全一致。
    */
   private void refreshKeyboard() {
-    if (contentChild == null || contentChildParams == null) {
+    if (contentChild == null) {
       return;
     }
     contentChild.getWindowVisibleDisplayFrame(visibleRect);
@@ -615,16 +615,29 @@ public class MainActivity extends BridgeActivity {
     int covered = Math.max(0, rootHeight - visibleRect.bottom);
     // 导航栏、手势条只有几十 dp，忽略它们，只把真正的键盘当作键盘
     boolean keyboardShown = covered >= dpToPx(120);
-    int nextHeight = keyboardShown ? visibleRect.bottom : FrameLayout.LayoutParams.MATCH_PARENT;
+    // overlay 方案：WebView 保持全屏、不再缩容器；只把键盘高度（CSS px）下发给页面，
+    // 由页面用 --app-viewport-height + CSS 过渡自己把内容平滑抬到键盘上方，
+    // 避免「先瞬间缩成矩形、键盘再滑上来」中间露出窗口背景色。
+    int nextKeyboardCss = keyboardShown ? toCssPixels(covered) : 0;
     int nextSafeBottom = keyboardShown ? 0 : safeBottom;
-    if (nextHeight == usableHeightPrevious && nextSafeBottom == pageSafeBottom) {
+    if (nextKeyboardCss == usableHeightPrevious && nextSafeBottom == pageSafeBottom) {
       return;
     }
-    usableHeightPrevious = nextHeight;
+    usableHeightPrevious = nextKeyboardCss;
     pageSafeBottom = nextSafeBottom;
-    contentChildParams.height = nextHeight;
-    contentChild.requestLayout();
+    dispatchKeyboard(nextKeyboardCss);
     dispatchLayout();
+  }
+
+  /** 把键盘高度（CSS px）下发给页面，页面据此抬起底部输入区（overlay 方案）。 */
+  private void dispatchKeyboard(int keyboardCss) {
+    WebView webView = getBridge() == null ? null : getBridge().getWebView();
+    if (webView == null) {
+      return;
+    }
+    String js =
+        "window.__applyKeyboardHeight&&window.__applyKeyboardHeight(" + keyboardCss + ")";
+    webView.post(() -> webView.evaluateJavascript(js, null));
   }
 
   private void dispatchLayout() {

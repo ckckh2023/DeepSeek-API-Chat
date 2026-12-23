@@ -1,7 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { registerPlugin } from '@capacitor/core'
-import { isIOSApp } from './platform.js'
+import { isAndroidApp, isIOSApp } from './platform.js'
+
+declare global {
+  interface Window {
+    /** 安卓原生下发的 IME 键盘高度（CSS px），overlay 方案用它抬起底部输入区 */
+    __applyKeyboardHeight?: (keyboardCss: number) => void
+  }
+}
 
 /** 窄于 768px 按移动端布局 */
 const query = window.matchMedia('not all and (min-width: 768px)')
@@ -80,6 +87,53 @@ const setupIOSKeyboard = (frame: HTMLDivElement) => {
 }
 
 /**
+ * 安卓 App（MainActivity overlay 方案）：WebView 保持全屏、不再缩放，原生只下发 IME 键盘高度。
+ * 用它把 frame 收到键盘上方，配合 CSS 0.24s 过渡与键盘动画同步，避免「先缩成矩形再弹键盘」露底；
+ * 非主输入框（搜索/重命名/设置/编辑消息）聚焦时仍锁整屏，只把键盘高度写进 --app-keyboard-cover 供浮层避让。
+ */
+const setupAndroidKeyboard = (frame: HTMLDivElement) => {
+  const apply = (keyboardCss: number) => {
+    const kb = Math.max(0, Math.round(keyboardCss))
+    if (kb <= 0) {
+      frame.style.removeProperty('--app-viewport-height')
+      frame.style.removeProperty('--app-viewport-top')
+      frame.style.removeProperty('--app-keyboard-cover')
+      markKeyboardOpen(false)
+      return
+    }
+    markKeyboardOpen(true)
+    const active = document.activeElement
+    const onMainInput = active instanceof Element && active.closest('[data-chat-input]') !== null
+    const textEntry =
+      active instanceof HTMLElement &&
+      (active.isContentEditable || active.matches('input, textarea, select'))
+    if (textEntry && !onMainInput) {
+      // 非主输入框：页面锁整屏，只把键盘高度交给浮层滚动避让
+      frame.style.removeProperty('--app-viewport-height')
+      frame.style.removeProperty('--app-viewport-top')
+      frame.style.setProperty('--app-keyboard-cover', `${kb}px`)
+      return
+    }
+    // 主输入框（或点按的是功能行控件等非文本元素）：frame 收到键盘上方
+    frame.style.setProperty(
+      '--app-viewport-height',
+      `${Math.max(0, Math.round(window.innerHeight - kb))}px`
+    )
+    frame.style.setProperty('--app-viewport-top', '0px')
+    frame.style.removeProperty('--app-keyboard-cover')
+  }
+  window.__applyKeyboardHeight = apply
+  return () => {
+    if (window.__applyKeyboardHeight === apply) {
+      delete window.__applyKeyboardHeight
+    }
+    frame.style.removeProperty('--app-viewport-height')
+    frame.style.removeProperty('--app-viewport-top')
+    frame.style.removeProperty('--app-keyboard-cover')
+  }
+}
+
+/**
  * 正在编辑的消息 id。
  * 编辑已有消息时键盘只服务于内联编辑框，底部输入框不该跟着被顶到键盘上方，
  * useMobileViewport 读到后会锁住键盘弹起前的页面高度。
@@ -142,6 +196,9 @@ export const useMobileViewport = (enabled: boolean) => {
     // keyboardWillShow 在键盘动画开始时触发，配合 CSS 过渡与键盘同步（不再延迟）。
     if (isIOSApp()) {
       return setupIOSKeyboard(frame)
+    }
+    if (isAndroidApp()) {
+      return setupAndroidKeyboard(frame)
     }
     const viewport = window.visualViewport
     if (!viewport) {

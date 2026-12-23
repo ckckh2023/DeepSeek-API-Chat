@@ -48,8 +48,10 @@ type KeyboardPlugin = {
 /**
  * 统一的键盘高度应用（iOS / 安卓共用）：
  * keyboardCss = 键盘高度（CSS px），0 表示收起。
- * - 主输入框 / 非文本焦点（点功能行按钮等）：frame 收到键盘上方；
- * - 非主输入框（搜索/重命名/设置/编辑消息）：锁整屏，只把高度写进 --app-keyboard-cover 供浮层避让。
+ * 只有焦点在底部主输入框区域（[data-chat-input]，含深度思考/智能搜索/附件等按钮）时 frame 才收到键盘上方；
+ * 其它情况（搜索/重命名/设置/插件编辑框/编辑消息，或焦点暂未稳定）一律锁整屏，只把高度写进
+ * --app-keyboard-cover 供浮层避让。默认锁整屏可以避免「键盘下发瞬间 activeElement 还没落到输入框 →
+ * 先缩一下再弹回」造成的整页跳动。
  */
 const applyKeyboardInset = (frame: HTMLDivElement, keyboardCss: number) => {
   const kb = Math.max(0, Math.round(keyboardCss))
@@ -63,23 +65,20 @@ const applyKeyboardInset = (frame: HTMLDivElement, keyboardCss: number) => {
   markKeyboardOpen(true)
   const active = document.activeElement
   const onMainInput = active instanceof Element && active.closest('[data-chat-input]') !== null
-  const textEntry =
-    active instanceof HTMLElement &&
-    (active.isContentEditable || active.matches('input, textarea, select'))
-  if (textEntry && !onMainInput) {
-    // 非主输入框：页面锁整屏，只把键盘高度交给浮层滚动避让
-    frame.style.removeProperty('--app-viewport-height')
-    frame.style.removeProperty('--app-viewport-top')
-    frame.style.setProperty('--app-keyboard-cover', `${kb}px`)
+  if (onMainInput) {
+    // 底部主输入框（含其功能行按钮）：frame 收到键盘上方
+    frame.style.setProperty(
+      '--app-viewport-height',
+      `${Math.max(0, Math.round(window.innerHeight - kb))}px`
+    )
+    frame.style.setProperty('--app-viewport-top', '0px')
+    frame.style.removeProperty('--app-keyboard-cover')
     return
   }
-  // 主输入框（或点按的是功能行控件等非文本元素）：frame 收到键盘上方
-  frame.style.setProperty(
-    '--app-viewport-height',
-    `${Math.max(0, Math.round(window.innerHeight - kb))}px`
-  )
-  frame.style.setProperty('--app-viewport-top', '0px')
-  frame.style.removeProperty('--app-keyboard-cover')
+  // 其它：页面锁整屏，只把键盘高度交给浮层滚动避让
+  frame.style.removeProperty('--app-viewport-height')
+  frame.style.removeProperty('--app-viewport-top')
+  frame.style.setProperty('--app-keyboard-cover', `${kb}px`)
 }
 
 /**
@@ -116,14 +115,28 @@ const setupIOSKeyboard = (frame: HTMLDivElement) => {
 /**
  * 安卓 App（MainActivity overlay 方案）：WebView 不缩放，原生把 IME 键盘高度下发到
  * window.__applyKeyboardHeight，同样交给共用的 applyKeyboardInset。
+ * 弹窗里的输入框（如插件管理编辑框）打开时，键盘高度下发的瞬间 activeElement 可能还没稳定到输入框上，
+ * 额外监听 focusin，用缓存的高度按最新焦点重判主/非主，避免整页跳动。
  */
 const setupAndroidKeyboard = (frame: HTMLDivElement) => {
-  const apply = (keyboardCss: number) => applyKeyboardInset(frame, keyboardCss)
+  let lastKb = 0
+  const apply = (keyboardCss: number) => {
+    lastKb = Math.max(0, Math.round(keyboardCss))
+    applyKeyboardInset(frame, lastKb)
+  }
+  const refresh = () => {
+    if (lastKb > 0) {
+      applyKeyboardInset(frame, lastKb)
+    }
+  }
+  document.addEventListener('focusin', refresh)
   window.__applyKeyboardHeight = apply
   return () => {
+    document.removeEventListener('focusin', refresh)
     if (window.__applyKeyboardHeight === apply) {
       delete window.__applyKeyboardHeight
     }
+    lastKb = 0
     applyKeyboardInset(frame, 0)
   }
 }

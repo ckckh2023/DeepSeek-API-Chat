@@ -466,4 +466,6 @@ export const en = {
   latestReminderLanguage: 'English',
   settingsLocaleZhCN: 'Simplified Chinese',
   settingsLocaleEnUS: 'English',
+  storageEvictionWarning:
+    'Local storage may be cleared when the device runs low on space — please back up your chats',
 } satisfies Record<keyof typeof zh, string>

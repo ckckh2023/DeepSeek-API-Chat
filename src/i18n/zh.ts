@@ -442,4 +442,5 @@ export const zh = {
   latestReminderLanguage: '中文',
   settingsLocaleZhCN: '简体中文',
   settingsLocaleEnUS: 'English',
+  storageEvictionWarning: '本机存储可能在空间不足时被清除，强烈建议备份',
 } as const

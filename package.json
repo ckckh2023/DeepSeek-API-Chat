@@ -1,6 +1,6 @@
 {
   "name": "deepseek-api-chat",
-  "version": "1.4.7",
+  "version": "1.4.7.1",
   "description": "基于 DeepSeek API 的静态聊天应用。",
   "license": "MIT",
   "private": true,
@@ -24,6 +24,7 @@
     "format": "oxfmt --write ."
   },
   "dependencies": {
+    "@capacitor-community/device": "^7.0.0",
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/share": "^7.0.4",
     "@tauri-apps/api": "2.12.4",

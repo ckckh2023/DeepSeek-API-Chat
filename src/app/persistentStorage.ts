@@ -5,6 +5,9 @@ import { isCapacitor } from './platform.js'
 /** 数据安全提示比普通轻提示多停留一会儿，避免用户没留意到 */
 const WARNING_DURATION = 6000
 
+/** 启动后延迟再检测，避免和首屏渲染抢资源导致卡顿（与检查更新同理） */
+const DETECT_DELAY_MS = 3_000
+
 /** 磁盘不足判定：剩余 < 5GB，或剩余占比 < 5%，任一成立即视为不足 */
 const LOW_DISK_ABSOLUTE_BYTES = 5 * 1024 * 1024 * 1024
 const LOW_DISK_RATIO = 0.05
@@ -40,6 +43,7 @@ const isDiskLow = ({ free, total }: { free: number; total: number }): boolean =>
  * - 先尝试 persist()：成功后本站数据不再参与驱逐；被拒绝也不影响功能，只少一层保护。
  * - 磁盘剩余空间只有原生 App 能读到（@capacitor-community/device 的 realDiskFree / realDiskTotal）：
  *   剩余 < 5GB 或占比 < 5% 时弹一次提示。网页 / 桌面端拿不到，静默跳过。
+ * - 启动 3 秒后才检测，避免与首屏渲染争资源导致卡顿。
  */
 export const setupPersistentStorage = () => {
   const run = async () => {
@@ -63,5 +67,9 @@ export const setupPersistentStorage = () => {
       // 旧 WebView 缺少所需 API 或调用异常，忽略。
     }
   }
-  void run()
+  // 启动 3 秒后再检测，避免与首屏渲染抢资源
+  const timer = window.setTimeout(() => {
+    void run()
+  }, DETECT_DELAY_MS)
+  return () => window.clearTimeout(timer)
 }

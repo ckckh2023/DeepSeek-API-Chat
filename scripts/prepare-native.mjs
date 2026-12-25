@@ -602,24 +602,28 @@ public class MainActivity extends BridgeActivity {
   }
 
   /**
-   * 全屏下 Android 不会自动 resize WebView（Capacitor Keyboard 插件注释里的已知 bug），
-   * 这里手动把 WebView 容器的高度改成键盘顶部；键盘收起时恢复 MATCH_PARENT。
-   * 页面因此不需要拿 100dvh 或 insets 做任何减法，内容位置和 WebView 完全一致。
+   * 安卓 overlay 方案：WebView 保持全屏，只把输入法键盘的真实高度（CSS px）下发给页面，
+   * 由页面用 --app-viewport-height + CSS 过渡把底部输入区平滑抬到键盘上方。
+   *
+   * 键盘高度优先取系统 IME insets（Type.ime）——它只反映输入法窗口自身高度，最接近真实键盘。
+   * 不要用 rootHeight - visibleRect.bottom 去反推：讯飞等第三方输入法会动态改变键盘高度、或带候选/工具条，
+   * 可见区容易被其它因素带偏，算出的高度偏大，导致输入框被抬到屏幕很高的地方。
    */
   private void refreshKeyboard() {
     if (contentChild == null) {
       return;
     }
-    contentChild.getWindowVisibleDisplayFrame(visibleRect);
-    int rootHeight = contentChild.getRootView().getHeight();
-    int covered = Math.max(0, rootHeight - visibleRect.bottom);
-    // 导航栏、手势条只有几十 dp，忽略它们，只把真正的键盘当作键盘
-    boolean keyboardShown = covered >= dpToPx(120);
-    // overlay 方案：WebView 保持全屏、不再缩容器；只把键盘高度（CSS px）下发给页面，
-    // 由页面用 --app-viewport-height + CSS 过渡自己把内容平滑抬到键盘上方，
-    // 避免「先瞬间缩成矩形、键盘再滑上来」中间露出窗口背景色。
-    int nextKeyboardCss = keyboardShown ? toCssPixels(covered) : 0;
-    int nextSafeBottom = keyboardShown ? 0 : safeBottom;
+    // 标准 IME insets：输入法窗口的真实高度（物理像素）
+    WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(contentChild);
+    int imePx = rootInsets != null ? rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+    if (imePx < dpToPx(120)) {
+      // ime insets 拿不到（老系统 / 个别 ROM）时，退回可见区兜底；导航栏/手势条只有几十 dp，忽略
+      contentChild.getWindowVisibleDisplayFrame(visibleRect);
+      int covered = Math.max(0, contentChild.getRootView().getHeight() - visibleRect.bottom);
+      imePx = covered >= dpToPx(120) ? covered : 0;
+    }
+    int nextKeyboardCss = imePx > 0 ? toCssPixels(imePx) : 0;
+    int nextSafeBottom = imePx > 0 ? 0 : safeBottom;
     if (nextKeyboardCss == usableHeightPrevious && nextSafeBottom == pageSafeBottom) {
       return;
     }

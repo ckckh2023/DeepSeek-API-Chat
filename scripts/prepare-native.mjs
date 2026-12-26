@@ -268,6 +268,24 @@ public class MainActivity extends BridgeActivity {
   private View contentChild;
   private FrameLayout.LayoutParams contentChildParams;
   private int usableHeightPrevious = 0;
+  /** 待下发的键盘高度（CSS px），-1 表示没有待发值 */
+  private int pendingKeyboardCss = -1;
+  /** 上次把键盘高度发给页面的时间戳，用来节流 evaluateJavascript 频率 */
+  private long lastKeyboardDispatchMs = 0;
+  /** 节流尾部：一个时间窗内的多次高度变化只在末尾下发一次 */
+  private final Runnable flushKeyboardDispatch =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (pendingKeyboardCss >= 0) {
+            lastKeyboardDispatchMs = System.currentTimeMillis();
+            int css = pendingKeyboardCss;
+            pendingKeyboardCss = -1;
+            dispatchKeyboard(css);
+            dispatchLayout();
+          }
+        }
+      };
   private final Rect visibleRect = new Rect();
   /** 系统文档选择器（SAF）的请求码 */
   private static final int REQUEST_PICK_DOCUMENTS = 0x4d31;
@@ -605,32 +623,47 @@ public class MainActivity extends BridgeActivity {
    * 安卓 overlay 方案：WebView 保持全屏，只把输入法键盘的真实高度（CSS px）下发给页面，
    * 由页面用 --app-viewport-height + CSS 过渡把底部输入区平滑抬到键盘上方。
    *
-   * 键盘高度优先取系统 IME insets（Type.ime）——它只反映输入法窗口自身高度，最接近真实键盘。
-   * 不要用 rootHeight - visibleRect.bottom 去反推：讯飞等第三方输入法会动态改变键盘高度、或带候选/工具条，
-   * 可见区容易被其它因素带偏，算出的高度偏大，导致输入框被抬到屏幕很高的地方。
+   * 高度优先取系统 IME insets（Type.ime）；拿不到时退回可见区兜底。针对第三方输入法（讯飞等）
+   * 做得更稳：① 对异常大的高度做 clamp，避免输入框被顶到很高；② 高度变化做节流（首帧立即发、
+   * 之后窗口内合并），降低 evaluateJavascript 频率，长对话时不再频繁驱动前端、减少输入法卡顿。
    */
   private void refreshKeyboard() {
     if (contentChild == null) {
       return;
     }
-    // 标准 IME insets：输入法窗口的真实高度（物理像素）
     WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(contentChild);
     int imePx = rootInsets != null ? rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
     if (imePx < dpToPx(120)) {
-      // ime insets 拿不到（老系统 / 个别 ROM）时，退回可见区兜底；导航栏/手势条只有几十 dp，忽略
       contentChild.getWindowVisibleDisplayFrame(visibleRect);
       int covered = Math.max(0, contentChild.getRootView().getHeight() - visibleRect.bottom);
       imePx = covered >= dpToPx(120) ? covered : 0;
     }
-    int nextKeyboardCss = imePx > 0 ? toCssPixels(imePx) : 0;
-    int nextSafeBottom = imePx > 0 ? 0 : safeBottom;
-    if (nextKeyboardCss == usableHeightPrevious && nextSafeBottom == pageSafeBottom) {
+    int screenCss = toCssPixels(contentChild.getRootView().getHeight());
+    int css = imePx > 0 ? toCssPixels(imePx) : 0;
+    // clamp：第三方输入法偶发上报异常大的高度，钳到合理上限（不超过屏幕 60% 且留出顶部空间），
+    // 避免输入框被顶到屏幕很高的地方
+    int maxCss = Math.min(screenCss - dpToPx(120), screenCss * 3 / 5);
+    if (maxCss > 0 && css > maxCss) {
+      css = maxCss;
+    }
+    int safeBottomCss = css > 0 ? 0 : safeBottom;
+    if (css == usableHeightPrevious && safeBottomCss == pageSafeBottom) {
       return;
     }
-    usableHeightPrevious = nextKeyboardCss;
-    pageSafeBottom = nextSafeBottom;
-    dispatchKeyboard(nextKeyboardCss);
-    dispatchLayout();
+    usableHeightPrevious = css;
+    pageSafeBottom = safeBottomCss;
+    // 节流下发：首帧立即发，120ms 内的多次变化合并成一次尾部下发
+    pendingKeyboardCss = css;
+    long now = System.currentTimeMillis();
+    if (now - lastKeyboardDispatchMs >= 120) {
+      lastKeyboardDispatchMs = now;
+      pendingKeyboardCss = -1;
+      dispatchKeyboard(css);
+      dispatchLayout();
+    } else {
+      contentChild.removeCallbacks(flushKeyboardDispatch);
+      contentChild.postDelayed(flushKeyboardDispatch, 120 - (now - lastKeyboardDispatchMs));
+    }
   }
 
   /** 把键盘高度（CSS px）下发给页面，页面据此抬起底部输入区（overlay 方案）。 */

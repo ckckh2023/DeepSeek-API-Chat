@@ -46,6 +46,14 @@ type KeyboardPlugin = {
 }
 
 /**
+ * 键盘未弹出时的整屏 innerHeight（CSS px），初始化为页面加载时的整屏高度。
+ * 浏览器在 interactive-widget=resizes-content 生效时，键盘弹起会同时把 innerHeight 缩小；
+ * 若再用实时 innerHeight 减键盘高度就会「双扣」——全屏 − 键盘高 − 键盘高，输入框被顶到很高。
+ * 所以改用这里记录的「键盘弹出前的整屏高度」做基准，键盘收起时刷新。
+ */
+let restingInnerHeight = window.innerHeight
+
+/**
  * 统一的键盘高度应用（iOS / 安卓共用）：
  * keyboardCss = 键盘高度（CSS px），0 表示收起。
  * 只有焦点在底部主输入框区域（[data-chat-input]，含深度思考/智能搜索/附件等按钮）时 frame 才收到键盘上方；
@@ -56,20 +64,25 @@ type KeyboardPlugin = {
 const applyKeyboardInset = (frame: HTMLDivElement, keyboardCss: number) => {
   const kb = Math.max(0, Math.round(keyboardCss))
   if (kb <= 0) {
+    // 键盘收起/无键盘时刷新整屏基准，避免下次用到已被浏览器缩过的 innerHeight
+    restingInnerHeight = window.innerHeight
     frame.style.removeProperty('--app-viewport-height')
     frame.style.removeProperty('--app-viewport-top')
     frame.style.removeProperty('--app-keyboard-cover')
     markKeyboardOpen(false)
     return
   }
+  if (restingInnerHeight <= 0) {
+    restingInnerHeight = window.innerHeight
+  }
   markKeyboardOpen(true)
   const active = document.activeElement
   const onMainInput = active instanceof Element && active.closest('[data-chat-input]') !== null
   if (onMainInput) {
-    // 底部主输入框（含其功能行按钮）：frame 收到键盘上方
+    // 底部主输入框（含其功能行按钮）：frame 收到键盘上方；基准用键盘弹出前的整屏高度，避免双扣
     frame.style.setProperty(
       '--app-viewport-height',
-      `${Math.max(0, Math.round(window.innerHeight - kb))}px`
+      `${Math.max(0, Math.round(restingInnerHeight - kb))}px`
     )
     frame.style.setProperty('--app-viewport-top', '0px')
     frame.style.removeProperty('--app-keyboard-cover')

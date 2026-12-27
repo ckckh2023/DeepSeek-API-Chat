@@ -62,3 +62,10 @@
     height: var(--app-viewport-height, 100dvh);
   }
 }
+/* 平板原生 App（≥768 走桌面布局）：顶部「会话未保存」等提示条避开状态栏。
+   仅 data-capacitor（原生 App）生效，网页版 iPad / 桌面端不受影响。 */
+@media (min-width: 768px) {
+  :global(html[data-capacitor]) .saveError {
+    padding-top: calc(12px + var(--safe-top));
+  }
+}

@@ -480,3 +480,16 @@
     line-height: 22px;
   }
 }
+/* 平板原生 App（iPad / 安卓平板，宽度 ≥768 走桌面布局）：补齐系统安全区。
+   用 data-capacitor 限定仅原生 App 生效——网页版 iPad、桌面端不受影响；
+   手机（<768 走抽屉）不进本媒体查询，沿用原有的移动端留白。 */
+@media (min-width: 768px) {
+  :global(html[data-capacitor]) .sider {
+    padding-top: calc(6px + var(--safe-top));
+    padding-bottom: var(--safe-bottom);
+  }
+
+  :global(html[data-capacitor]) .collapsed {
+    margin-top: calc(12px + var(--safe-top));
+  }
+}

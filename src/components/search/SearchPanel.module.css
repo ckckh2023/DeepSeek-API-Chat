@@ -107,3 +107,10 @@
     padding-top: var(--safe-top);
   }
 }
+/* 平板原生 App（≥768 走右侧面板布局）：面板顶部避开状态栏。
+   仅 data-capacitor（原生 App）生效，网页版 iPad / 桌面端不受影响。 */
+@media (min-width: 768px) {
+  :global(html[data-capacitor]) .panelInner {
+    padding-top: var(--safe-top);
+  }
+}

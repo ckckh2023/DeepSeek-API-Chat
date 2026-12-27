@@ -130,3 +130,10 @@
     user-select: none;
   }
 }
+/* 平板原生 App（≥768 走桌面布局）：欢迎页底部避开手势条。
+   仅 data-capacitor（原生 App）生效，网页版 iPad / 桌面端不受影响。 */
+@media (min-width: 768px) {
+  :global(html[data-capacitor]) .welcome {
+    padding-bottom: calc(64px + var(--safe-bottom));
+  }
+}

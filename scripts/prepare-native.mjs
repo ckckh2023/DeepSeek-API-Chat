@@ -286,6 +286,31 @@ public class MainActivity extends BridgeActivity {
           }
         }
       };
+  /**
+   * 稳定复核：键盘动画期间，布局回调读到的可能是中间帧或异常帧（尤其是不派发 ime insets、
+   * 只能靠 getWindowVisibleDisplayFrame 反推的 ROM）。若不复核，最后一次读到的异常高度
+   * 会一直保持到下次键盘变化，表现为输入框停在很高的位置。动画结束后再读一次，不同就纠正。
+   */
+  private final Runnable settleKeyboardCheck =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (contentChild == null) {
+            return;
+          }
+          int css = readKeyboardCss();
+          if (css == usableHeightPrevious) {
+            return;
+          }
+          usableHeightPrevious = css;
+          pageSafeBottom = css > 0 ? 0 : safeBottom;
+          pendingKeyboardCss = -1;
+          contentChild.removeCallbacks(flushKeyboardDispatch);
+          lastKeyboardDispatchMs = System.currentTimeMillis();
+          dispatchKeyboard(css);
+          dispatchLayout();
+        }
+      };
   private final Rect visibleRect = new Rect();
   /** 系统文档选择器（SAF）的请求码 */
   private static final int REQUEST_PICK_DOCUMENTS = 0x4d31;
@@ -620,32 +645,19 @@ public class MainActivity extends BridgeActivity {
   }
 
   /**
-   * 安卓 overlay 方案：WebView 保持全屏，只把输入法键盘的真实高度（CSS px）下发给页面，
+   * 安卓 overlay 方案：WebView 保持全屏，只把输入法键盘的高度（CSS px）下发给页面，
    * 由页面用 --app-viewport-height + CSS 过渡把底部输入区平滑抬到键盘上方。
    *
-   * 高度优先取系统 IME insets（Type.ime）；拿不到时退回可见区兜底。针对第三方输入法（讯飞等）
-   * 做得更稳：① 对异常大的高度做 clamp，避免输入框被顶到很高；② 高度变化做节流（首帧立即发、
-   * 之后窗口内合并），降低 evaluateJavascript 频率，长对话时不再频繁驱动前端、减少输入法卡顿。
+   * 高度读取见 readKeyboardCss()。这里负责三件事：变化去重、节流下发（降低 evaluateJavascript
+   * 频率，长对话时减少输入法卡顿）、以及动画结束后的稳定复核——布局回调在键盘动画期间会读到
+   * 中间帧，不派发 ime insets 的 ROM 只能靠可见区反推、更容易读偏；若不复核，最后一次读到的
+   * 异常高度会一直保持到下次键盘变化（表现为输入框停在很高的位置）。
    */
   private void refreshKeyboard() {
     if (contentChild == null) {
       return;
     }
-    WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(contentChild);
-    int imePx = rootInsets != null ? rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
-    if (imePx < dpToPx(120)) {
-      contentChild.getWindowVisibleDisplayFrame(visibleRect);
-      int covered = Math.max(0, contentChild.getRootView().getHeight() - visibleRect.bottom);
-      imePx = covered >= dpToPx(120) ? covered : 0;
-    }
-    int screenCss = toCssPixels(contentChild.getRootView().getHeight());
-    int css = imePx > 0 ? toCssPixels(imePx) : 0;
-    // clamp：第三方输入法偶发上报异常大的高度，钳到合理上限（不超过屏幕 60% 且留出顶部空间），
-    // 避免输入框被顶到屏幕很高的地方
-    int maxCss = Math.min(screenCss - dpToPx(120), screenCss * 3 / 5);
-    if (maxCss > 0 && css > maxCss) {
-      css = maxCss;
-    }
+    int css = readKeyboardCss();
     int safeBottomCss = css > 0 ? 0 : safeBottom;
     if (css == usableHeightPrevious && safeBottomCss == pageSafeBottom) {
       return;
@@ -664,6 +676,33 @@ public class MainActivity extends BridgeActivity {
       contentChild.removeCallbacks(flushKeyboardDispatch);
       contentChild.postDelayed(flushKeyboardDispatch, 120 - (now - lastKeyboardDispatchMs));
     }
+    // 稳定复核：等键盘动画结束再读一次，读数不同就纠正下发
+    contentChild.removeCallbacks(settleKeyboardCheck);
+    contentChild.postDelayed(settleKeyboardCheck, 400);
+  }
+
+  /**
+   * 读取当前键盘高度（CSS px），0 表示未弹出。
+   * 优先用系统 IME insets（只反映输入法窗口自身高度）；拿不到时才退回可见区反推。
+   * 再钳到一个合理上限，避免第三方输入法偶发上报异常大的高度把输入框顶到很高。
+   */
+  private int readKeyboardCss() {
+    WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(contentChild);
+    int imePx = rootInsets != null ? rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+    if (imePx < dpToPx(120)) {
+      // ime insets 拿不到（老系统 / 个别 ROM）时才用可见区兜底；导航栏、手势条只有几十 dp，忽略
+      contentChild.getWindowVisibleDisplayFrame(visibleRect);
+      int covered = Math.max(0, contentChild.getRootView().getHeight() - visibleRect.bottom);
+      imePx = covered >= dpToPx(120) ? covered : 0;
+    }
+    int screenCss = toCssPixels(contentChild.getRootView().getHeight());
+    int css = imePx > 0 ? toCssPixels(imePx) : 0;
+    // 上限：不超过屏幕的 60%，且至少给顶部留出 120（与 screenCss 同为 CSS px）
+    int maxCss = Math.min(screenCss - 120, screenCss * 3 / 5);
+    if (maxCss > 0 && css > maxCss) {
+      css = maxCss;
+    }
+    return css;
   }
 
   /** 把键盘高度（CSS px）下发给页面，页面据此抬起底部输入区（overlay 方案）。 */

@@ -63,9 +63,12 @@ let restingInnerHeight = window.innerHeight
  */
 const applyKeyboardInset = (frame: HTMLDivElement, keyboardCss: number) => {
   const kb = Math.max(0, Math.round(keyboardCss))
+  const active = document.activeElement
+  const onMainInput = active instanceof Element && active.closest('[data-chat-input]') !== null
+
   if (kb <= 0) {
-    // 键盘收起/无键盘时刷新整屏基准，避免下次用到已被浏览器缩过的 innerHeight
-    restingInnerHeight = window.innerHeight
+    // 键盘收起动画中 innerHeight 可能还没恢复，取历史最大值，避免基准被记小 → 下次「升很高」
+    restingInnerHeight = Math.max(restingInnerHeight, window.innerHeight)
     frame.style.removeProperty('--app-viewport-height')
     frame.style.removeProperty('--app-viewport-top')
     frame.style.removeProperty('--app-keyboard-cover')
@@ -76,8 +79,6 @@ const applyKeyboardInset = (frame: HTMLDivElement, keyboardCss: number) => {
     restingInnerHeight = window.innerHeight
   }
   markKeyboardOpen(true)
-  const active = document.activeElement
-  const onMainInput = active instanceof Element && active.closest('[data-chat-input]') !== null
   if (onMainInput) {
     // 底部主输入框（含其功能行按钮）：frame 收到键盘上方；基准用键盘弹出前的整屏高度，避免双扣
     frame.style.setProperty(

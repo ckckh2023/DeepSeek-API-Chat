@@ -211,6 +211,29 @@ if (existsSync(androidRes)) {
   }
 }
 
+// 显式声明 adjustResize：未声明时系统默认 ADJUST_UNSPECIFIED，会按页面/输入法动态选
+// adjustPan（整窗上移）或 adjustResize，与页面侧处理叠加会把输入框顶到很高。
+// 配合 MainActivity 的 decorFitsSystemWindows(false)，API 30+ 永远不会 pan 窗口，
+// 只派发标准的 IME insets 与动画帧。
+if (existsSync(androidManifest)) {
+  let source = readFileSync(androidManifest, 'utf8')
+  const updated = source.replace(
+    /<activity\b(?=[^>]*android:name="\.MainActivity")[^>]*>/,
+    (tag) => {
+      if (/android:windowSoftInputMode="[^"]*"/.test(tag)) {
+        return tag.replace(
+          /android:windowSoftInputMode="[^"]*"/,
+          'android:windowSoftInputMode="adjustResize"'
+        )
+      }
+      return tag.replace(/>$/, ' android:windowSoftInputMode="adjustResize">')
+    }
+  )
+  if (updated !== source) {
+    writeFileSync(androidManifest, updated)
+  }
+}
+
 // 全面屏适配：声明应用自己处理状态栏与手势条，并把真实安全区交给页面。
 // WebView 的 env(safe-area-inset-*) 在安卓上大多返回 0（尤其是底部导航栏），
 // 所以由原生读出 WindowInsets，通过 SystemBars 接口和 window.__applySystemInsets 下发。
@@ -222,6 +245,7 @@ import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -233,6 +257,7 @@ import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -240,6 +265,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -265,53 +291,20 @@ public class MainActivity extends BridgeActivity {
   private int safeTop = 0;
   private int safeBottom = 0;
   private int pageSafeBottom = 0;
+  private FrameLayout content;
   private View contentChild;
-  private FrameLayout.LayoutParams contentChildParams;
-  private int usableHeightPrevious = 0;
-  /** 待下发的键盘高度（CSS px），-1 表示没有待发值 */
-  private int pendingKeyboardCss = -1;
-  /** 上次把键盘高度发给页面的时间戳，用来节流 evaluateJavascript 频率 */
-  private long lastKeyboardDispatchMs = 0;
-  /** 节流尾部：一个时间窗内的多次高度变化只在末尾下发一次 */
-  private final Runnable flushKeyboardDispatch =
-      new Runnable() {
-        @Override
-        public void run() {
-          if (pendingKeyboardCss >= 0) {
-            lastKeyboardDispatchMs = System.currentTimeMillis();
-            int css = pendingKeyboardCss;
-            pendingKeyboardCss = -1;
-            dispatchKeyboard(css);
-            dispatchLayout();
-          }
-        }
-      };
-  /**
-   * 稳定复核：键盘动画期间，布局回调读到的可能是中间帧或异常帧（尤其是不派发 ime insets、
-   * 只能靠 getWindowVisibleDisplayFrame 反推的 ROM）。若不复核，最后一次读到的异常高度
-   * 会一直保持到下次键盘变化，表现为输入框停在很高的位置。动画结束后再读一次，不同就纠正。
-   */
-  private final Runnable settleKeyboardCheck =
-      new Runnable() {
-        @Override
-        public void run() {
-          if (contentChild == null) {
-            return;
-          }
-          int css = readKeyboardCss();
-          if (css == usableHeightPrevious) {
-            return;
-          }
-          usableHeightPrevious = css;
-          pageSafeBottom = css > 0 ? 0 : safeBottom;
-          pendingKeyboardCss = -1;
-          contentChild.removeCallbacks(flushKeyboardDispatch);
-          lastKeyboardDispatchMs = System.currentTimeMillis();
-          dispatchKeyboard(css);
-          dispatchLayout();
-        }
-      };
+  /** 最近一次读取并钳制后的键盘高度（物理 px） */
+  private int lastImePx = 0;
+  /** 最近一次实际下发给页面的键盘高度（CSS px），-1 表示尚未下发 */
+  private int lastDispatchedKeyboardCss = -1;
+  /** 是否为键盘缩小 WebView 高度（主输入框 / 平板默认 true；非主输入框由页面切为 false） */
+  private boolean resizeForKeyboard = true;
+  /** 是否正在执行 IME 动画：动画期间由 onProgress 逐帧驱动，跳过 onApplyWindowInsets 的跳变 */
+  private boolean imeAnimating = false;
+  /** 一旦观察到设备派发过标准 IME insets（>0），就不再退回 getWindowVisibleDisplayFrame 反推 */
+  private boolean hasRealImeInsets = false;
   private final Rect visibleRect = new Rect();
+  private final int[] windowLocation = new int[2];
   /** 系统文档选择器（SAF）的请求码 */
   private static final int REQUEST_PICK_DOCUMENTS = 0x4d31;
   /** 系统「保存到」对话框（SAF 创建文档）的请求码 */
@@ -359,9 +352,10 @@ public class MainActivity extends BridgeActivity {
       window.setStatusBarContrastEnforced(false);
       window.setNavigationBarContrastEnforced(false);
     }
-    // 不要声明 adjustResize：全屏（decorFitsSystemWindows=false）下它会被部分 ROM
-    // 当成“系统自己处理键盘”，既不 resize WebView 也不派发 ime insets。
-    // 键盘改由下面手动 resize WebView 容器（Capacitor Keyboard 插件同款做法）。
+    // 显式使用 adjustResize：配合 decorFitsSystemWindows(false)，API 30+ 不会整窗 pan，
+    // 只派发标准的 IME insets 与动画帧。键盘高度统一由原生通过 content.paddingBottom 处理，
+    // 并在向下透传给 WebView 前剥离 IME insets，避免 WebView/JS 双重扣减。
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
     WebView webView = getBridge() == null ? null : getBridge().getWebView();
     if (webView != null) {
@@ -377,17 +371,28 @@ public class MainActivity extends BridgeActivity {
       webView.postDelayed(this::dispatchLayout, 1000);
     }
 
-    FrameLayout content = (FrameLayout) window.getDecorView().findViewById(android.R.id.content);
+    content = (FrameLayout) window.getDecorView().findViewById(android.R.id.content);
     contentChild = content.getChildAt(0);
+    boolean isNight =
+        (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+    applyBackgroundColor(isNight);
     if (contentChild != null) {
-      contentChildParams = (FrameLayout.LayoutParams) contentChild.getLayoutParams();
-      // 老系统拿不到 ime insets，靠可见区域变化兜底（Capacitor Keyboard 插件同款思路）
-      contentChild.getViewTreeObserver().addOnGlobalLayoutListener(this::refreshKeyboard);
+      // 仅用于不派发 WindowInsetsAnimation / 标准 IME insets 的老系统与特殊 ROM 兜底
+      contentChild
+          .getViewTreeObserver()
+          .addOnGlobalLayoutListener(
+              () -> {
+                if (!imeAnimating) {
+                  applyKeyboardPx(readImePx(null), true);
+                }
+              });
     }
 
     ViewCompat.setOnApplyWindowInsetsListener(
         content,
         (view, insets) -> {
+          int prevSafeTop = safeTop;
           safeTop =
               toCssPixels(
                   insets
@@ -396,21 +401,35 @@ public class MainActivity extends BridgeActivity {
                               | WindowInsetsCompat.Type.displayCutout())
                       .top);
           safeBottom = toCssPixels(insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom);
-          refreshKeyboard();
-          view.onApplyWindowInsets(insets.toWindowInsets());
-          return insets;
+          int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+          if (imeBottom > 0) {
+            hasRealImeInsets = true;
+          }
+          if (!imeAnimating) {
+            applyKeyboardPx(readImePx(insets), true);
+          }
+          if (safeTop != prevSafeTop) {
+            dispatchLayout();
+          }
+          // 剥离 IME insets 再交给 WebView，由原生作为唯一高度权威，杜绝双重扣减
+          WindowInsetsCompat stripped = stripImeInsets(insets);
+          WindowInsets raw = stripped.toWindowInsets();
+          if (raw != null) {
+            view.onApplyWindowInsets(raw);
+          }
+          return stripped;
         });
 
     ViewCompat.setWindowInsetsAnimationCallback(
-        content.getRootView(),
+        content,
         new WindowInsetsAnimationCompat.Callback(
             WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_STOP) {
-          @NonNull
           @Override
-          public WindowInsetsCompat onProgress(
-              @NonNull WindowInsetsCompat insets,
-              @NonNull List<WindowInsetsAnimationCompat> runningAnimations) {
-            return insets;
+          public void onPrepare(@NonNull WindowInsetsAnimationCompat animation) {
+            super.onPrepare(animation);
+            if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+              imeAnimating = true;
+            }
           }
 
           @NonNull
@@ -418,14 +437,37 @@ public class MainActivity extends BridgeActivity {
           public WindowInsetsAnimationCompat.BoundsCompat onStart(
               @NonNull WindowInsetsAnimationCompat animation,
               @NonNull WindowInsetsAnimationCompat.BoundsCompat bounds) {
-            refreshKeyboard();
+            if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+              imeAnimating = true;
+            }
             return super.onStart(animation, bounds);
+          }
+
+          @NonNull
+          @Override
+          public WindowInsetsCompat onProgress(
+              @NonNull WindowInsetsCompat insets,
+              @NonNull List<WindowInsetsAnimationCompat> runningAnimations) {
+            for (WindowInsetsAnimationCompat anim : runningAnimations) {
+              if ((anim.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+                int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                if (imeBottom > 0) {
+                  hasRealImeInsets = true;
+                }
+                applyKeyboardPx(clampImePx(imeBottom), false);
+                break;
+              }
+            }
+            return stripImeInsets(insets);
           }
 
           @Override
           public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
             super.onEnd(animation);
-            refreshKeyboard();
+            if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+              imeAnimating = false;
+              applyKeyboardPx(readImePx(null), true);
+            }
           }
         });
   }
@@ -435,7 +477,8 @@ public class MainActivity extends BridgeActivity {
   public void onResume() {
     super.onResume();
     // 从后台回来时视口可能变了（分屏、旋转），重新对齐一次
-    refreshKeyboard();
+    imeAnimating = false;
+    applyKeyboardPx(readImePx(null), true);
     dispatchLayout();
   }
 
@@ -645,67 +688,95 @@ public class MainActivity extends BridgeActivity {
   }
 
   /**
-   * 安卓 overlay 方案：WebView 保持全屏，只把输入法键盘的高度（CSS px）下发给页面，
-   * 由页面用 --app-viewport-height + CSS 过渡把底部输入区平滑抬到键盘上方。
-   *
-   * 高度读取见 readKeyboardCss()。这里负责三件事：变化去重、节流下发（降低 evaluateJavascript
-   * 频率，长对话时减少输入法卡顿）、以及动画结束后的稳定复核——布局回调在键盘动画期间会读到
-   * 中间帧，不派发 ime insets 的 ROM 只能靠可见区反推、更容易读偏；若不复核，最后一次读到的
-   * 异常高度会一直保持到下次键盘变化（表现为输入框停在很高的位置）。
+   * 剥离 IME insets（只保留状态栏 / 导航栏 / 刘海），再透传给 WebView。
+   * 注意不能对 Type.ime() 调 setInsetsIgnoringVisibility，AndroidX 会抛 IllegalArgumentException。
    */
-  private void refreshKeyboard() {
-    if (contentChild == null) {
-      return;
-    }
-    int css = readKeyboardCss();
-    int safeBottomCss = css > 0 ? 0 : safeBottom;
-    if (css == usableHeightPrevious && safeBottomCss == pageSafeBottom) {
-      return;
-    }
-    usableHeightPrevious = css;
-    pageSafeBottom = safeBottomCss;
-    // 节流下发：首帧立即发，120ms 内的多次变化合并成一次尾部下发
-    pendingKeyboardCss = css;
-    long now = System.currentTimeMillis();
-    if (now - lastKeyboardDispatchMs >= 120) {
-      lastKeyboardDispatchMs = now;
-      pendingKeyboardCss = -1;
-      dispatchKeyboard(css);
-      dispatchLayout();
-    } else {
-      contentChild.removeCallbacks(flushKeyboardDispatch);
-      contentChild.postDelayed(flushKeyboardDispatch, 120 - (now - lastKeyboardDispatchMs));
-    }
-    // 稳定复核：等键盘动画结束再读一次，读数不同就纠正下发
-    contentChild.removeCallbacks(settleKeyboardCheck);
-    contentChild.postDelayed(settleKeyboardCheck, 400);
+  private WindowInsetsCompat stripImeInsets(@NonNull WindowInsetsCompat insets) {
+    return new WindowInsetsCompat.Builder(insets)
+        .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+        .setVisible(WindowInsetsCompat.Type.ime(), false)
+        .build();
   }
 
   /**
-   * 读取当前键盘高度（CSS px），0 表示未弹出。
-   * 优先用系统 IME insets（只反映输入法窗口自身高度）；拿不到时才退回可见区反推。
-   * 再钳到一个合理上限，避免第三方输入法偶发上报异常大的高度把输入框顶到很高。
+   * 原生统一管理键盘高度（物理 px）：
+   * - 主输入框 / 平板：把 imePx 设为 content.paddingBottom，WebView 高度精准贴合键盘顶部；
+   *   动画期间由 WindowInsetsAnimationCompat.onProgress 逐帧驱动，与系统键盘完全同步。
+   * - 非主输入框（手机端搜索/重命名/设置/编辑消息）：paddingBottom 锁为 0（WebView 保持整屏），
+   *   只把高度通过 __applyKeyboardHeight 下发给前端 --app-keyboard-cover 供浮层滚动避让。
    */
-  private int readKeyboardCss() {
-    WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(contentChild);
-    int imePx = rootInsets != null ? rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
-    if (imePx < dpToPx(120)) {
-      // ime insets 拿不到（老系统 / 个别 ROM）时才用可见区兜底；导航栏、手势条只有几十 dp，忽略
-      contentChild.getWindowVisibleDisplayFrame(visibleRect);
-      int covered = Math.max(0, contentChild.getRootView().getHeight() - visibleRect.bottom);
-      imePx = covered >= dpToPx(120) ? covered : 0;
+  private void applyKeyboardPx(int imePx, boolean dispatchToJs) {
+    int clamped = Math.max(0, imePx);
+    lastImePx = clamped;
+    int targetPadding = resizeForKeyboard ? clamped : 0;
+    if (content != null && content.getPaddingBottom() != targetPadding) {
+      content.setPadding(
+          content.getPaddingLeft(),
+          content.getPaddingTop(),
+          content.getPaddingRight(),
+          targetPadding);
     }
-    int screenCss = toCssPixels(contentChild.getRootView().getHeight());
-    int css = imePx > 0 ? toCssPixels(imePx) : 0;
-    // 上限：不超过屏幕的 60%，且至少给顶部留出 120（与 screenCss 同为 CSS px）
-    int maxCss = Math.min(screenCss - 120, screenCss * 3 / 5);
-    if (maxCss > 0 && css > maxCss) {
-      css = maxCss;
+    int nextSafeBottom =
+        resizeForKeyboard ? Math.max(0, safeBottom - toCssPixels(targetPadding)) : safeBottom;
+    if (nextSafeBottom != pageSafeBottom) {
+      pageSafeBottom = nextSafeBottom;
+      dispatchLayout();
     }
-    return css;
+    if (dispatchToJs) {
+      int kbCss = toCssPixels(clamped);
+      if (kbCss != lastDispatchedKeyboardCss) {
+        lastDispatchedKeyboardCss = kbCss;
+        dispatchKeyboard(kbCss);
+      }
+    }
   }
 
-  /** 把键盘高度（CSS px）下发给页面，页面据此抬起底部输入区（overlay 方案）。 */
+  /**
+   * 读取当前键盘高度（物理 px）。
+   * 优先使用标准 IME insets；一旦观察到设备派发过 >0 的 IME insets，就始终信任它
+   * （包括动画中的中间值和收起时的 0），绝不再退回 getWindowVisibleDisplayFrame 反推。
+   * 兜底分支统一屏幕坐标系（windowLocation[1] + rootView.getHeight() - visibleRect.bottom），
+   * 兼容平板分屏 / 悬浮窗。
+   */
+  private int readImePx(WindowInsetsCompat incomingInsets) {
+    if (contentChild == null) {
+      return 0;
+    }
+    WindowInsetsCompat rootInsets =
+        incomingInsets != null ? incomingInsets : ViewCompat.getRootWindowInsets(contentChild);
+    int imePx = rootInsets != null ? rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+    if (imePx > 0) {
+      hasRealImeInsets = true;
+      return clampImePx(imePx);
+    }
+    if (hasRealImeInsets) {
+      return 0;
+    }
+    View rootView = contentChild.getRootView();
+    rootView.getWindowVisibleDisplayFrame(visibleRect);
+    rootView.getLocationOnScreen(windowLocation);
+    int windowBottomOnScreen = windowLocation[1] + rootView.getHeight();
+    int covered = Math.max(0, windowBottomOnScreen - visibleRect.bottom);
+    return covered >= dpToPx(120) ? clampImePx(covered) : 0;
+  }
+
+  /** 上限钳制（全部使用物理 px）：不超过窗口的 60%，且至少给顶部留出 120dp */
+  private int clampImePx(int imePx) {
+    if (content == null && contentChild == null) {
+      return Math.max(0, imePx);
+    }
+    int windowHeight =
+        content != null && content.getHeight() > 0
+            ? content.getHeight()
+            : contentChild.getRootView().getHeight();
+    if (windowHeight <= 0) {
+      return Math.max(0, imePx);
+    }
+    int maxPx = Math.min(windowHeight - dpToPx(120), windowHeight * 3 / 5);
+    return Math.max(0, Math.min(imePx, Math.max(0, maxPx)));
+  }
+
+  /** 把键盘高度（CSS px）下发给页面，供非主输入框避让使用。 */
   private void dispatchKeyboard(int keyboardCss) {
     WebView webView = getBridge() == null ? null : getBridge().getWebView();
     if (webView == null) {
@@ -908,7 +979,17 @@ public class MainActivity extends BridgeActivity {
     notifyPage("window.__nativeDocumentSaveUnavailable&&window.__nativeDocumentSaveUnavailable()");
   }
 
+  /** 与页面 --dsw-alias-bg-base 对齐，避免键盘圆角外侧露出异色背景 */
+  private void applyBackgroundColor(boolean dark) {
+    int bg = dark ? Color.rgb(21, 21, 23) : Color.WHITE;
+    getWindow().getDecorView().setBackgroundColor(bg);
+    if (content != null) {
+      content.setBackgroundColor(bg);
+    }
+  }
+
   private void applyIconTheme(boolean dark) {
+    applyBackgroundColor(dark);
     WindowInsetsControllerCompat controller =
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     controller.setAppearanceLightStatusBars(!dark);
@@ -973,6 +1054,19 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void setDarkIcons(boolean dark) {
       runOnUiThread(() -> applyIconTheme(dark));
+    }
+
+    /** 切换键盘避让模式：true = 原生缩小 WebView（主输入框/平板），false = 保持整屏只下发高度（非主输入框） */
+    @JavascriptInterface
+    public void setResizeForKeyboard(boolean enabled) {
+      runOnUiThread(
+          () -> {
+            if (resizeForKeyboard == enabled) {
+              return;
+            }
+            resizeForKeyboard = enabled;
+            applyKeyboardPx(lastImePx, true);
+          });
     }
 
     /** 卡通应用图标插件：记录目标图标，返回桌面进入 onStop 后再真正切换 */

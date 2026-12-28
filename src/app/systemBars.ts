@@ -8,6 +8,8 @@ type SystemBarsBridge = {
   /** 返回 {"top":<CSS px>,"bottom":<CSS px>} */
   getInsets: () => string
   setDarkIcons: (dark: boolean) => void
+  /** 切换键盘避让模式：true = 原生缩小 WebView（主输入框/平板），false = 保持整屏只下发覆盖高度（非主输入框） */
+  setResizeForKeyboard?: (enabled: boolean) => void
   /** 交给系统浏览器打开链接（WebView 里 window.open 不可靠） */
   openExternal?: (url: string) => void
   /** 把缓存里的附件交给系统默认应用打开，失败时回调 window.__fileOpenFailed */

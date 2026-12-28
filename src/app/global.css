@@ -72,21 +72,16 @@ body.change-theme *::after {
     touch-action: manipulation;
   }
 
-  /* 键盘弹出/收起时输入区平滑上浮；只在原生键盘驱动（安卓）时启用，
-     网页端的 dvh 会随地址栏伸缩变化，加过渡会拖影 */
-  html[data-native-insets] .app-frame {
-    transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
   /* iOS：键盘 overlay（resize=none），frame 高度由 keyboardWillShow 驱动，
-     同样用 0.24s 过渡与系统键盘动画同步 */
+     用 0.24s 过渡与系统键盘动画同步。安卓改由原生 WindowInsetsAnimation 逐帧驱动 WebView 高度，
+     不再加 CSS height 过渡，避免拖影与滞后。 */
   html[data-ios-keyboard-frame] .app-frame {
     transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-native-insets] .app-frame {
+  html[data-ios-keyboard-frame] .app-frame {
     transition: none;
   }
 

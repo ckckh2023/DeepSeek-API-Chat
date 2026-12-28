@@ -71,6 +71,11 @@
     /* 键盘弹出时底部留白会变，一起过渡，避免输入框二次跳动 */
     transition: padding-bottom 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+
+  /* 安卓原生已逐帧同步 --safe-bottom，再叠 CSS 过渡反而滞后 */
+  :global(html[data-native-insets]) .inputContainer {
+    transition: none;
+  }
 }
 /* 平板原生 App（≥768 走桌面布局）：会话头避开顶部状态栏、输入区避开底部手势条。
    仅 data-capacitor（原生 App）生效，网页版 iPad / 桌面端不受影响；手机走移动端分支，不进入本媒体查询。 */

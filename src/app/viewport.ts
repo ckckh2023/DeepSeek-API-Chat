@@ -127,31 +127,65 @@ const setupIOSKeyboard = (frame: HTMLDivElement) => {
 }
 
 /**
- * 安卓 App（MainActivity overlay 方案）：WebView 不缩放，原生把 IME 键盘高度下发到
- * window.__applyKeyboardHeight，同样交给共用的 applyKeyboardInset。
- * 弹窗里的输入框（如插件管理编辑框）打开时，键盘高度下发的瞬间 activeElement 可能还没稳定到输入框上，
- * 额外监听 focusin，用缓存的高度按最新焦点重判主/非主，避免整页跳动。
+ * 安卓 App（MainActivity 原生 WindowInsets 方案）：
+ * 主输入框与平板默认由原生把 content.paddingBottom 逐帧贴合到键盘顶部（WebView 的 100dvh
+ * 自然跟随，前端不再自己算 --app-viewport-height / restingInnerHeight，杜绝双重扣减与基准漂移）。
+ * 手机端焦点落到非主输入框（搜索/重命名/设置/插件编辑框/编辑消息）时，通知原生保持 WebView 整屏，
+ * 只把原生下发的键盘高度写进 --app-keyboard-cover 供浮层滚动避让。
  */
 const setupAndroidKeyboard = (frame: HTMLDivElement) => {
   let lastKb = 0
-  const apply = (keyboardCss: number) => {
-    lastKb = Math.max(0, Math.round(keyboardCss))
-    applyKeyboardInset(frame, lastKb)
+  let resizeForKeyboard = true
+  // 确保不会残留任何 JS 算出来的视口高度，始终交给原生 Resize 后的 100dvh
+  frame.style.removeProperty('--app-viewport-height')
+  frame.style.removeProperty('--app-viewport-top')
+  markKeyboardOpen(false)
+
+  const setResize = (enabled: boolean) => {
+    if (resizeForKeyboard === enabled) {
+      return
+    }
+    resizeForKeyboard = enabled
+    window.SystemBars?.setResizeForKeyboard?.(enabled)
   }
-  const refresh = () => {
-    if (lastKb > 0) {
-      applyKeyboardInset(frame, lastKb)
+  const syncCover = () => {
+    if (lastKb > 0 && !resizeForKeyboard) {
+      frame.style.setProperty('--app-keyboard-cover', `${lastKb}px`)
+    } else {
+      frame.style.removeProperty('--app-keyboard-cover')
     }
   }
-  document.addEventListener('focusin', refresh)
+  const apply = (keyboardCss: number) => {
+    lastKb = Math.max(0, Math.round(keyboardCss))
+    if (lastKb <= 0 && !isTextEntry()) {
+      setResize(true)
+    }
+    syncCover()
+  }
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target instanceof Element ? event.target : document.activeElement
+    if (!(target instanceof Element)) {
+      return
+    }
+    if (target.closest('[data-chat-input]') !== null) {
+      setResize(true)
+    } else if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches('input, textarea, select'))
+    ) {
+      setResize(false)
+    }
+    syncCover()
+  }
+  document.addEventListener('focusin', onFocusIn)
   window.__applyKeyboardHeight = apply
   return () => {
-    document.removeEventListener('focusin', refresh)
+    document.removeEventListener('focusin', onFocusIn)
     if (window.__applyKeyboardHeight === apply) {
       delete window.__applyKeyboardHeight
     }
-    lastKb = 0
-    applyKeyboardInset(frame, 0)
+    frame.style.removeProperty('--app-keyboard-cover')
+    setResize(true)
   }
 }
 

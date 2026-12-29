@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconEditOutline16, IconQuestionCircleOutline16 } from '../base/icons.js'
+import { IconEditOutline16, IconEyeOutline16, IconQuestionCircleOutline16 } from '../base/icons.js'
 import { useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { IconButton } from '../base/IconButton.js'
@@ -23,6 +23,7 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const { apiKey, editing, setEditing, form, showInput } = editor
+  const [revealed, setRevealed] = useState(false)
 
   return (
     <div className={styles.cell}>
@@ -47,7 +48,7 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
         ) : (
           <div className={styles.apiKeyInput}>
             <input
-              type="password"
+              type={revealed ? 'text' : 'password'}
               placeholder={t('apiKeyPlaceholder')}
               autoComplete="off"
               spellCheck={false}
@@ -66,6 +67,14 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
                   setEditing(false)
                 }
               }}
+            />
+            <IconButton
+              tone="tertiary"
+              icon={<IconEyeOutline16 off={revealed} />}
+              tooltip={revealed ? t('apiKeyHide') : t('apiKeyShow')}
+              // 保持输入框焦点
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setRevealed((value) => !value)}
             />
             {!isMobile && form.value.trim() ? (
               <>

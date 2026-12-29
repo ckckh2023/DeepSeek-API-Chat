@@ -275,6 +275,8 @@ export const en = {
   avatarMenuSettingsDialogThemeSelectSystemOption: 'System',
   apiKeyStart: 'Enter an API Key to get started',
   apiKeyEdit: 'Edit API Key',
+  apiKeyShow: 'Show API Key',
+  apiKeyHide: 'Hide API Key',
   apiKeyPlaceholder: 'Enter API Key',
   apiKeyGuideEntry: 'API key guide',
   apiKeyGuideTitle: 'Get an API key',

@@ -262,6 +262,8 @@ export const zh = {
   avatarMenuSettingsDialogThemeSelectSystemOption: '跟随系统',
   apiKeyStart: '输入 API Key 开始使用',
   apiKeyEdit: '修改 API Key',
+  apiKeyShow: '显示 API Key',
+  apiKeyHide: '隐藏 API Key',
   apiKeyPlaceholder: '请输入 API Key',
   apiKeyGuideEntry: 'API 获取指引',
   apiKeyGuideTitle: 'API 获取指引',

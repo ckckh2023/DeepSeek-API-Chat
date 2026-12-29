@@ -233,6 +233,12 @@
     font: inherit;
     caret-color: var(--dsw-alias-brand-text);
 
+    /* Edge 原生的密码眼睛与清除按钮与自绘的眼睛/确定按钮重叠，禁用 */
+    &::-ms-reveal,
+    &::-ms-clear {
+      display: none;
+    }
+
     &::placeholder {
       color: var(--dsw-alias-label-caption);
     }

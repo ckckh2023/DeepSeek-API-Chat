@@ -784,6 +784,22 @@ export const IconFolderOutline20 = () => (
   </svg>
 )
 
+/** 眼睛：API Key 输入框的显示/隐藏切换；off 为从左上到右下划一条线的隐藏态 */
+export const IconEyeOutline16 = ({ off = false }: { off?: boolean }) => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8 3.7C5.1 3.7 2.8 5.4 1.5 8C2.8 10.6 5.1 12.3 8 12.3C10.9 12.3 13.2 10.6 14.5 8C13.2 5.4 10.9 3.7 8 3.7Z"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinejoin="round"
+    />
+    <circle cx="8" cy="8" r="2.1" stroke="currentColor" strokeWidth={1.4} />
+    {off ? (
+      <path d="M2.4 2.4L13.6 13.6" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
+    ) : null}
+  </svg>
+)
+
 /** 插件管理：立体盒子轮廓，颜色跟随 currentColor */
 export const IconPluginOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">

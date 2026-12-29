@@ -21,6 +21,13 @@ export const isLinuxTauri = () =>
   !/Android/i.test(navigator.userAgent)
 
 /**
+ * macOS 桌面版 Tauri：窗口用 titleBarStyle Overlay 创建（红绿灯浮在左上、内容铺满），
+ * 顶部约 28px 是系统标题栏拖拽区，由 setupMacTitlebar 打 data-mac-tauri 标记让内容让位。
+ */
+export const isMacTauri = () =>
+  isTauri() && typeof navigator !== 'undefined' && /Macintosh/i.test(navigator.userAgent)
+
+/**
  * Capacitor 原生 App（安卓 / iOS）。
  * 注意：@capacitor/core 的 web runtime 也会注入 window.Capacitor，
  * 只判断 'Capacitor' in window 会把 pnpm dev 的网页版误判成 App，

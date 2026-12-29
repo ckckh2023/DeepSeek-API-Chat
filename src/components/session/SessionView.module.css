@@ -78,9 +78,11 @@
   }
 }
 /* 平板原生 App（≥768 走桌面布局）：会话头避开顶部状态栏、输入区避开底部手势条。
-   仅 data-capacitor（原生 App）生效，网页版 iPad / 桌面端不受影响；手机走移动端分支，不进入本媒体查询。 */
+   仅 data-capacitor（原生 App）生效，网页版 iPad / 桌面端不受影响；手机走移动端分支，不进入本媒体查询。
+   macOS 桌面版（data-mac-tauri）会话头同样给顶部标题栏让位；底部手势条仅平板需要。 */
 @media (min-width: 768px) {
-  :global(html[data-capacitor]) .header {
+  :global(html[data-capacitor]) .header,
+  :global(html[data-mac-tauri]) .header {
     height: calc(60px + var(--safe-top));
     padding-top: calc(12px + var(--safe-top));
   }

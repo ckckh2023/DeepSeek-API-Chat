@@ -51,6 +51,74 @@
   );
 }
 
+/* 输入框上方滑入的圆形「回到底部」按钮 */
+.jumpButton {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 12px);
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-secondary);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  overflow: visible;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity 0.22s var(--ds-ease-in-out, ease),
+    transform 0.22s var(--ds-ease-in-out, ease),
+    background-color 0.2s ease;
+}
+
+.jumpButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.jumpButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill, var(--dsw-alias-label-primary));
+}
+
+.jumpButtonVisible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* 对话进行中：按钮外围叠加一圈旋转的蓝色光圈 */
+.jumpButtonSpinning::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--dsw-alias-button-primary-fill);
+  border-right-color: var(--dsw-alias-button-primary-fill);
+  animation: jumpSpin 0.85s linear infinite;
+}
+
+@keyframes jumpSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jumpButtonSpinning::before {
+    animation-duration: 1.8s;
+  }
+}
+
 .caveat {
   width: 100%;
   padding: 6px 0;

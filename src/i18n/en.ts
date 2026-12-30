@@ -17,6 +17,7 @@ export const en = {
   chatModeSwitchedFlash: 'Switched to Fast mode',
   chatModeSwitchedPro: 'Switched to Expert mode',
   contentCaveat: 'AI-generated, for reference only',
+  scrollToBottom: 'Scroll to bottom',
   imagePreview: 'View image',
   fileOpenFailed: 'Unable to open this file with the default app',
   expandSiderbarButton: 'Open sidebar',

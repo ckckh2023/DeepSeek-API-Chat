@@ -14,6 +14,7 @@ export const zh = {
   chatModeSwitchedFlash: '已切换到快速模式',
   chatModeSwitchedPro: '已切换到专家模式',
   contentCaveat: '内容由 AI 生成，请仔细甄别',
+  scrollToBottom: '回到底部',
   imagePreview: '查看图片',
   fileOpenFailed: '无法用系统默认应用打开该文件',
   expandSiderbarButton: '打开边栏',

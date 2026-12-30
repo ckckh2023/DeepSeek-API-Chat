@@ -12,6 +12,7 @@ import { clearSearchFocus, useHistorySearch } from '../search/historySearchState
 import { closeSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { ScrollToBottomContext } from './scrollContext.js'
+import { isScrolledAwayFromBottom } from './scrollToBottom.js'
 import { UserMessage } from './UserMessage.js'
 import type { Message } from '../../services/chat/types.js'
 
@@ -43,10 +44,16 @@ export const MessageList = ({
   session,
   streaming,
   footer,
+  onAwayChange,
+  onScrollToBottomReady,
 }: {
   session: Session
   streaming: boolean
   footer: React.ReactNode
+  /** 滚动越过倒数第二条消息（离开底部）时的显隐通知 */
+  onAwayChange?: (away: boolean) => void
+  /** 注册强制滚到底部的函数，供外部「回到底部」按钮调用 */
+  onScrollToBottomReady?: (jump: () => void) => void
 }) => {
   const isMobile = useIsMobile()
   const t = useTranslate()
@@ -96,6 +103,22 @@ export const MessageList = ({
       scrollTopRef.current = el.scrollTop
     }
   }, [isMobile])
+
+  // 「回到底部」按钮用：无视当前跟随状态，强制滚到最底部并恢复贴底。
+  const jumpToBottom = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) {
+      return
+    }
+    stickyRef.current = true
+    el.scrollTop = el.scrollHeight
+    scrollTopRef.current = el.scrollTop
+    onAwayChange?.(false)
+  }, [onAwayChange])
+
+  useEffect(() => {
+    onScrollToBottomReady?.(jumpToBottom)
+  }, [jumpToBottom, onScrollToBottomReady])
 
   // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
   useLayoutEffect(() => {
@@ -236,6 +259,9 @@ export const MessageList = ({
         stickyRef.current = false
       }
       scrollTopRef.current = el.scrollTop
+      // 滑过倒数第二条消息（它已滚出可视区下方）后显示「回到底部」按钮。
+      const items = el.querySelectorAll<HTMLElement>('[data-message-id]')
+      onAwayChange?.(isScrolledAwayFromBottom(items, el.getBoundingClientRect().bottom))
       // 滑到顶部先显示加载态，再补载更早的一页。
       if (el.scrollTop <= 1 && startIndex > 0 && !loadingOlderRef.current) {
         loadingOlderRef.current = true
@@ -249,7 +275,7 @@ export const MessageList = ({
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [isMobile, scrollToBottom, startIndex])
+  }, [isMobile, scrollToBottom, startIndex, onAwayChange])
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)

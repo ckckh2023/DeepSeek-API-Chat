@@ -704,6 +704,12 @@ public class MainActivity extends BridgeActivity {
    *   动画期间由 WindowInsetsAnimationCompat.onProgress 逐帧驱动，与系统键盘完全同步。
    * - 非主输入框（手机端搜索/重命名/设置/编辑消息）：paddingBottom 锁为 0（WebView 保持整屏），
    *   只把高度通过 __applyKeyboardHeight 下发给前端 --app-keyboard-cover 供浮层滚动避让。
+   *
+   * dispatchToJs=false 表示动画帧（onProgress）：只做原生 setPadding，零 JS 通信——
+   * 动画期间每帧 evaluateJavascript 会让前端每帧写 CSS 变量触发全文档重排，
+   * 长对话 + WebView 从后台恢复渲染管线时直接掉帧。
+   * pageSafeBottom 与键盘高度只在动画结束（onEnd）等离散事件下发时校准一次；
+   * 弹出动画期间 --safe-bottom 暂留旧值（最多差手势条高度），onEnd 校准后归位。
    */
   private void applyKeyboardPx(int imePx, boolean dispatchToJs) {
     int clamped = Math.max(0, imePx);
@@ -716,13 +722,13 @@ public class MainActivity extends BridgeActivity {
           content.getPaddingRight(),
           targetPadding);
     }
-    int nextSafeBottom =
-        resizeForKeyboard ? Math.max(0, safeBottom - toCssPixels(targetPadding)) : safeBottom;
-    if (nextSafeBottom != pageSafeBottom) {
-      pageSafeBottom = nextSafeBottom;
-      dispatchLayout();
-    }
     if (dispatchToJs) {
+      int nextSafeBottom =
+          resizeForKeyboard ? Math.max(0, safeBottom - toCssPixels(targetPadding)) : safeBottom;
+      if (nextSafeBottom != pageSafeBottom) {
+        pageSafeBottom = nextSafeBottom;
+        dispatchLayout();
+      }
       int kbCss = toCssPixels(clamped);
       if (kbCss != lastDispatchedKeyboardCss) {
         lastDispatchedKeyboardCss = kbCss;

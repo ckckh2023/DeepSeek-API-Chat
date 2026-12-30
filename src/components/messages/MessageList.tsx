@@ -32,8 +32,11 @@ const getUploadRetryId = (messages: Message[], streaming: boolean) => {
 }
 import styles from './MessageList.module.css'
 
-/** 首屏与每次上滑补载的消息条数 */
-const PAGE_SIZE = 25
+/** 首屏渲染最后 N 条：键盘动画每帧全页重排与 WebView 内存都随已渲染条数上涨，尽量取小；
+    不足一屏时下方「补到可滚动」逻辑会自动追加，短消息对话不受影响 */
+/** 上滑补载每批条数：稍大一点减少加载停顿 */
+const INITIAL_PAGE_SIZE = 5
+const PAGE_SIZE = 5
 /** 停在顶部时展示加载态的时间，留出一帧绘制 */
 const LOADING_DELAY = 120
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
@@ -73,8 +76,10 @@ export const MessageList = ({
   )
 
   const messages = getVisibleMessages(session)
+  /** onScroll 闭包里读最新消息总数：effect 依赖不含 messages.length，闭包捕获值会过期 */
+  const messagesLengthRef = useRef(messages.length)
   const [startIndex, setStartIndex] = useState(() =>
-    Math.max(0, messages.length - PAGE_SIZE)
+    Math.max(0, messages.length - INITIAL_PAGE_SIZE)
   )
   const [loadingOlder, setLoadingOlder] = useState(false)
   const previousLengthRef = useRef(messages.length)
@@ -137,6 +142,7 @@ export const MessageList = ({
   useLayoutEffect(() => {
     const length = messages.length
     const previous = previousLengthRef.current
+    messagesLengthRef.current = length
     previousLengthRef.current = length
     if (length > previous && stickyRef.current) {
       setStartIndex((value) => Math.max(0, value + length - previous))
@@ -155,7 +161,7 @@ export const MessageList = ({
       loadingOlderRef.current = false
       setLoadingOlder(false)
       const delta = el.scrollHeight - anchor
-      if (delta > 0) {
+      if (delta !== 0) {
         el.scrollTop += delta
         scrollTopRef.current = el.scrollTop
       }
@@ -262,6 +268,22 @@ export const MessageList = ({
       // 滑过倒数第二条消息（它已滚出可视区下方）后显示「回到底部」按钮。
       const items = el.querySelectorAll<HTMLElement>('[data-message-id]')
       onAwayChange?.(isScrolledAwayFromBottom(items, el.getBoundingClientRect().bottom))
+      // 贴底后把窗口收缩回首屏档：翻历史留下的上方渲染量不再需要，键盘动画的全页重排成本随之回到最低。
+      // 收缩后仍要留出可滚动余量，避免触发「不足一屏自动补」来回打架。
+      if (stickyRef.current && !loadingOlderRef.current) {
+        const excess = items.length - INITIAL_PAGE_SIZE
+        if (excess > 0) {
+          let removed = 0
+          for (let j = 0; j < excess; j++) {
+            removed += items[j].offsetHeight
+          }
+          if (el.scrollHeight - removed > el.clientHeight + STICKY_THRESHOLD) {
+            loadingOlderRef.current = true
+            loadAnchorRef.current = el.scrollHeight
+            setStartIndex((value) => Math.max(value, messagesLengthRef.current - INITIAL_PAGE_SIZE))
+          }
+        }
+      }
       // 滑到顶部先显示加载态，再补载更早的一页。
       if (el.scrollTop <= 1 && startIndex > 0 && !loadingOlderRef.current) {
         loadingOlderRef.current = true

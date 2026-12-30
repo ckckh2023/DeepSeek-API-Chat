@@ -94,7 +94,8 @@
   pointer-events: auto;
 }
 
-/* 对话进行中：按钮外围叠加一圈旋转的蓝色光圈 */
+/* 对话进行中：按钮外围叠加一圈旋转的蓝色光圈。
+   回退实现：半圆弧描边（浏览器不支持 mask 合成时使用）。 */
 .jumpButtonSpinning::before {
   content: '';
   position: absolute;
@@ -105,6 +106,25 @@
   border-top-color: var(--dsw-alias-button-primary-fill);
   border-right-color: var(--dsw-alias-button-primary-fill);
   animation: jumpSpin 0.85s linear infinite;
+}
+
+/* 锥形渐变流光：纯品牌色 + 锥形/径向遮罩相交。颜色全程取品牌色、不经过灰，
+   遮罩边缘留 1px 羽化消除锯齿，环宽约 3px，随时间旋转形成拖尾流光。 */
+@supports ((mask: conic-gradient(#000, #000)) and (mask-composite: intersect)) {
+  .jumpButtonSpinning::before {
+    inset: -4px;
+    border: none;
+    background: var(--dsw-alias-button-primary-fill);
+    -webkit-mask:
+      conic-gradient(from 0deg, transparent 0deg, transparent 40deg, #000 320deg, #000 360deg),
+      radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    -webkit-mask-composite: source-in;
+    mask:
+      conic-gradient(from 0deg, transparent 0deg, transparent 40deg, #000 320deg, #000 360deg),
+      radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    mask-composite: intersect;
+    animation: jumpSpin 0.9s linear infinite;
+  }
 }
 
 @keyframes jumpSpin {

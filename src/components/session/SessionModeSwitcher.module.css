@@ -23,22 +23,25 @@
   cursor: pointer;
   user-select: none;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
     border-color var(--ds-transition-duration) var(--ds-ease-in-out),
     color var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  &:hover {
-    border-color: var(--dsw-alias-border-l3);
-    background-color: var(--dsw-alias-interactive-bg-hover);
-    color: var(--dsw-alias-label-primary);
-  }
 
   &:focus-visible {
     box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
   }
 }
 
+/* 仅桌面悬停生效；触屏点按后 hover 会粘住，使按钮一直停在“已悬停”的深描边与灰底上。 */
+@media (hover: hover) {
+  .pill:hover {
+    border-color: var(--dsw-alias-border-l3);
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
 
 @media not all and (min-width: 768px) {
   .pill {

@@ -70,6 +70,7 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   cursor: pointer;
   overflow: visible;
+  -webkit-tap-highlight-color: transparent;
   opacity: 0;
   transform: translateY(8px);
   pointer-events: none;
@@ -79,8 +80,11 @@
     background-color 0.2s ease;
 }
 
-.jumpButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+/* 仅桌面悬停生效；触屏点按后 hover 会粘住到该元素，按钮会一直显示成透明的 hover 底色。 */
+@media (hover: hover) {
+  .jumpButton:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 .jumpButton:focus-visible {

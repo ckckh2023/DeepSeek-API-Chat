@@ -37,6 +37,18 @@ const markKeyboardOpen = (open: boolean) => {
   }
 }
 
+/**
+ * 收起底部主输入框的键盘：键盘弹起时输入框被顶到键盘上方，
+ * 主动失焦让它落回屏幕底部。只处理底部主输入框（[data-chat-input]），
+ * 搜索框、重命名框、内联编辑框等不受影响。
+ */
+export const dismissMainInputKeyboard = () => {
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.closest('[data-chat-input]') !== null) {
+    active.blur()
+  }
+}
+
 /** Capacitor Keyboard 插件用到的最小接口（只取 iOS 键盘高度事件） */
 type KeyboardPlugin = {
   addListener: (

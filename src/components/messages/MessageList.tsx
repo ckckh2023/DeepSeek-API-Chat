@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useIsMobile, useMessageEditing } from '../../app/viewport.js'
+import {
+  dismissMainInputKeyboard,
+  useIsMobile,
+  useMessageEditing,
+} from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   buildMessageVersions,
@@ -41,6 +45,8 @@ const PAGE_SIZE = 5
 const LOADING_DELAY = 120
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
+/** 手指纵向滑过该距离才收键盘，避免轻点与横向拉抽屉误触 */
+const KEYBOARD_DISMISS_DISTANCE = 8
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
 export const MessageList = ({
@@ -295,8 +301,46 @@ export const MessageList = ({
         }, LOADING_DELAY)
       }
     }
+    // 移动端滑动消息列表时收起主输入框键盘，键盘一收输入框自然落回底部（与点击对话内容一致）。
+    // 只看触摸位移、不监听 scroll：自动贴底、补载历史锚点调整等程序滚动也会触发 scroll，不能误收键盘。
+    let touchStartX = 0
+    let touchStartY = 0
+    let touchActive = false
+    let touchDismissed = false
+    const onTouchStart = (event: TouchEvent) => {
+      touchActive = event.touches.length === 1
+      touchDismissed = false
+      if (!touchActive) {
+        return
+      }
+      touchStartX = event.touches[0].clientX
+      touchStartY = event.touches[0].clientY
+    }
+    const onTouchMove = (event: TouchEvent) => {
+      if (!touchActive || touchDismissed || event.touches.length !== 1) {
+        return
+      }
+      const dx = event.touches[0].clientX - touchStartX
+      const dy = event.touches[0].clientY - touchStartY
+      // 纵向为主才算滑动对话，横向手势留给抽屉
+      if (Math.abs(dy) < KEYBOARD_DISMISS_DISTANCE || Math.abs(dy) < Math.abs(dx)) {
+        return
+      }
+      touchDismissed = true
+      dismissMainInputKeyboard()
+    }
+    if (isMobile) {
+      el.addEventListener('touchstart', onTouchStart, { passive: true })
+      el.addEventListener('touchmove', onTouchMove, { passive: true })
+    }
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      if (isMobile) {
+        el.removeEventListener('touchstart', onTouchStart)
+        el.removeEventListener('touchmove', onTouchMove)
+      }
+    }
   }, [isMobile, scrollToBottom, startIndex, onAwayChange])
 
   const lastIndex = messages.length - 1

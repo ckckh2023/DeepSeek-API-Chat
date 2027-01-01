@@ -4,6 +4,7 @@ import {
   useIsMobile,
   useMessageEditing,
 } from '../../app/viewport.js'
+import { isMobileDevice } from '../../app/platform.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   buildMessageVersions,
@@ -36,11 +37,14 @@ const getUploadRetryId = (messages: Message[], streaming: boolean) => {
 }
 import styles from './MessageList.module.css'
 
+/** 按端分档：移动设备（软键盘重排 + WebView 内存受限）小窗口；
+    桌面浏览器与 Tauri 桌面性能强且无输入法场景，大窗口保阅读体验 */
+const MOBILE_DEVICE = isMobileDevice()
 /** 首屏渲染最后 N 条：键盘动画每帧全页重排与 WebView 内存都随已渲染条数上涨，尽量取小；
     不足一屏时下方「补到可滚动」逻辑会自动追加，短消息对话不受影响 */
 /** 上滑补载每批条数：稍大一点减少加载停顿 */
-const INITIAL_PAGE_SIZE = 5
-const PAGE_SIZE = 5
+const INITIAL_PAGE_SIZE = MOBILE_DEVICE ? 5 : 20
+const PAGE_SIZE = MOBILE_DEVICE ? 5 : 20
 /** 停在顶部时展示加载态的时间，留出一帧绘制 */
 const LOADING_DELAY = 120
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */

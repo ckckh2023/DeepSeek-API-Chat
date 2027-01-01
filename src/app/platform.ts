@@ -44,6 +44,18 @@ export const isCapacitor = () =>
  */
 export const isAndroidApp = () => isCapacitor() && Capacitor.getPlatform() === 'android'
 
+/**
+ * 移动设备（会弹软键盘的端）：手机 / 平板 UA 或安卓 / iOS 原生 App。
+ * 桌面浏览器与 Tauri 桌面（Windows / Linux / macOS）返回 false。
+ * 消息列表等按端分档的懒加载用它选窗口大小：移动端小窗口控键盘重排与 WebView 内存，
+ * 桌面端性能强且无输入法场景，用大窗口保阅读体验。
+ */
+export const isMobileDevice = () =>
+  isAndroidApp() ||
+  isIOSApp() ||
+  (typeof navigator !== 'undefined' &&
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
+
 /** iOS App：备选桌面图标通过 WKScriptMessageHandler 切到原生 setAlternateIconName */
 export const isIOSApp = () => isCapacitor() && Capacitor.getPlatform() === 'ios'
 

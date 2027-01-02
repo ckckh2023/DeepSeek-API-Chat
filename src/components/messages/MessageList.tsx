@@ -43,8 +43,8 @@ const MOBILE_DEVICE = isMobileDevice()
 /** 首屏渲染最后 N 条：键盘动画每帧全页重排与 WebView 内存都随已渲染条数上涨，尽量取小；
     不足一屏时下方「补到可滚动」逻辑会自动追加，短消息对话不受影响 */
 /** 上滑补载每批条数：稍大一点减少加载停顿 */
-const INITIAL_PAGE_SIZE = MOBILE_DEVICE ? 5 : 20
-const PAGE_SIZE = MOBILE_DEVICE ? 5 : 20
+const INITIAL_PAGE_SIZE = MOBILE_DEVICE ? 6 : 20
+const PAGE_SIZE = MOBILE_DEVICE ? 6 : 20
 /** 停在顶部时展示加载态的时间，留出一帧绘制 */
 const LOADING_DELAY = 120
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
